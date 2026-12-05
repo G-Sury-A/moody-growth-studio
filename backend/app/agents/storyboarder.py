@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from app.llm import generate_structured, safe_json_dumps
 from app.models import (
@@ -32,15 +33,10 @@ def _partition_duration(total_sec: int) -> list[int]:
         elif remaining > 8:
             chunks.append(4)
             remaining -= 4
-        elif remaining >= 5:
-            # Leave at least 2s for final CTA if >6
-            if remaining >= 6:
-                first = remaining - 3
-                chunks.extend([first, 3])
-                remaining = 0
-            else:
-                chunks.append(remaining)
-                remaining = 0
+        elif remaining >= 6:
+            first = remaining - 3
+            chunks.extend([first, 3])
+            remaining = 0
         else:
             chunks.append(remaining)
             remaining = 0
@@ -67,7 +63,10 @@ def _build_caption_with_trends(plan: ContentPlan, research: ResearchBundle) -> t
         )
 
     pinned = f'💬 Comment "{cta_kw}" to get the link 👇'
-    dm_reply = f'Thanks! Please see DMs. Here is your direct link: { "https://apps.apple.com/app/apple-store/id6770292647?pt=128348737&ct=Instagram+Bio&mt=8" if is_iphone else "https://moodyteleprompter.com/?utm_source=ig&utm_medium=social&utm_content=dm_trigger" }'
+    dm_reply = (
+        f'Thanks! Please see DMs. Here is your direct link: '
+        f'{"https://apps.apple.com/app/apple-store/id6770292647?pt=128348737&ct=Instagram+Bio&mt=8" if is_iphone else "https://moodyteleprompter.com/?utm_source=ig&utm_medium=social&utm_content=dm_trigger"}'
+    )
     hashtags = ["#moodyteleprompter", "#macbookapps" if not is_iphone else "#contentcreator", "#videotips", "#solopreneur"]
     for kw in rising[:3]:
         tag = "#" + "".join(ch for ch in kw.lower() if ch.isalnum())
@@ -76,16 +75,144 @@ def _build_caption_with_trends(plan: ContentPlan, research: ResearchBundle) -> t
     return caption, pinned, dm_reply, hashtags[:6]
 
 
+def _apply_feedback_to_storyboard(
+    sb: Storyboard,
+    feedback: str,
+    decision: str,
+    plan: ContentPlan,
+    research: ResearchBundle,
+) -> Storyboard:
+    """Apply concrete developer revision/disapprove feedback directly to scenes, hooks, duration & captions."""
+    fb = feedback.strip()
+    lower = fb.lower()
+    updated = sb.model_copy(deep=True)
+
+    # 1. Duration change inside storyboard revision
+    dur_match = re.search(r"(\d+)[\s-]*(?:s|sec|secs|second|seconds)\b", lower)
+    if dur_match:
+        new_total = max(3, min(120, int(dur_match.group(1))))
+        if new_total != updated.total_duration_seconds:
+            chunks = _partition_duration(new_total)
+            updated.total_duration_seconds = new_total
+            # Rebuild scene timings cleanly while preserving existing copy where possible
+            new_scenes: list[StoryboardScene] = []
+            cursor = 0.0
+            for idx, dur in enumerate(chunks, start=1):
+                template = updated.scenes[min(idx - 1, len(updated.scenes) - 1)].model_copy(deep=True)
+                template.scene_number = idx
+                template.start_sec = round(cursor, 1)
+                template.end_sec = round(cursor + dur, 1)
+                template.duration_sec = float(dur)
+                cursor = template.end_sec
+                new_scenes.append(template)
+            updated.scenes = new_scenes
+
+    # 2. Check for targeted clip/scene edit: e.g. "Clip 2", "scene 1", "last clip"
+    clip_match = re.search(r"(?:clip|scene)\s*#?\s*(\d+)", lower)
+    target_idx: int | None = None
+    if clip_match:
+        num = int(clip_match.group(1))
+        if 1 <= num <= len(updated.scenes):
+            target_idx = num - 1
+    elif "last clip" in lower or "cta" in lower or "ending" in lower:
+        target_idx = len(updated.scenes) - 1
+
+    # 3. Extract explicit hook replacement
+    hook_match = re.search(
+        r'(?:hook|opening(?:\s+line)?)\s*(?:to|as|:|=)?\s*["“\']?([^"\n]+)["”\']?',
+        fb,
+        re.IGNORECASE,
+    )
+    if "hook" in lower and hook_match:
+        new_hook = hook_match.group(1).strip(" \"'.,")
+        if len(new_hook) >= 4:
+            updated.hook_text = new_hook
+            if updated.scenes:
+                updated.scenes[0].on_screen_text = new_hook
+                updated.scenes[0].voiceover_line = new_hook
+
+    # 4. CTA keyword change
+    cta_match = re.search(
+        r'(?:cta(?:\s+keyword)?|keyword|comment)\s*(?:to|as|:|=)?\s*["“\']?([A-Za-z0-9_-]{2,24})["”\']?',
+        fb,
+        re.IGNORECASE,
+    )
+    if cta_match and cta_match.group(1).lower() not in {"to", "the", "a", "an", "get", "for", "keyword", "word", "is", "as"}:
+        kw = cta_match.group(1)
+        updated.pinned_comment = f'💬 Comment "{kw}" to get the link 👇'
+        updated.scenes[-1].on_screen_text = f'Comment "{kw}" for the link'
+        updated.scenes[-1].voiceover_line = f'Comment "{kw}" below and I will DM you the link.'
+        updated.caption_draft = re.sub(
+            r'Comment\s+"[^"]+"',
+            f'Comment "{kw}"',
+            updated.caption_draft,
+        )
+
+    # 5. Apply visual / script / topic changes to targeted scene or most relevant scene
+    if target_idx is not None:
+        sc = updated.scenes[target_idx]
+        # Clean clause after "about" / "to" / "show"
+        detail = re.sub(r"^(?:make|change|update|rewrite|set)\s+(?:clip|scene)\s*#?\s*\d+\s*(?:to|about|show)?\s*", "", fb, flags=re.IGNORECASE).strip()
+        sc.label = f"{sc.label.split(' (')[0]} (Revised)"
+        sc.visual_description = detail or fb
+        if len(detail) <= 70 and detail:
+            sc.on_screen_text = detail[0].upper() + detail[1:]
+        sc.voiceover_line = f"{detail.rstrip('.')}—seamlessly synced under your camera lens." if detail else sc.voiceover_line
+    elif "caption" in lower:
+        clean_cap = re.sub(r"^.*?caption\s*(?:to|as|:)?\s*", "", fb, flags=re.IGNORECASE).strip()
+        if clean_cap:
+            updated.caption_draft = f"{clean_cap}\n\n{updated.pinned_comment}"
+    elif decision == "disapprove" and not hook_match:
+        # Rotate to a genuinely different hook & angle from research / taste pillars
+        alt_hooks = [
+            *research.selected_hooks,
+            "You're the expert. The camera just keeps making you forget it.",
+            "Stop looking away from your webcam during client calls.",
+            "Invisible on Zoom, Meet & screen recordings.",
+        ]
+        # Pick first hook that differs from current hook_text
+        next_hook = next((h for h in alt_hooks if h and h.lower() != updated.hook_text.lower()), alt_hooks[-1])
+        if fb and "completely rethink" not in lower:
+            next_hook = fb[:74]
+        updated.hook_text = next_hook
+        if updated.scenes:
+            updated.scenes[0].on_screen_text = next_hook
+            updated.scenes[0].label = "Alternative Hook Angle"
+            updated.scenes[0].visual_description = (
+                f"Fresh visual direction ({fb[:90]}): tight macro framing on hardware notch with high-contrast monospaced pill hook."
+            )
+    elif not hook_match:
+        # General creative revision applied visibly across Scene 1 & Scene 2
+        if updated.scenes:
+            updated.scenes[0].visual_description = f"{fb.rstrip('.')}. {updated.scenes[0].visual_description.split('[Revised:')[0].strip()}"
+            if len(updated.scenes) > 1:
+                updated.scenes[1].on_screen_text = fb[:64] if len(fb) <= 64 else updated.scenes[1].on_screen_text
+                updated.scenes[1].voiceover_line = fb[:120]
+            else:
+                updated.scenes[0].on_screen_text = fb[:64]
+                updated.scenes[0].voiceover_line = fb[:120]
+                updated.hook_text = fb[:74]
+
+    updated.status = "revising" if decision == "revise" else "disapproved"
+    updated.revision_count = sb.revision_count + 1
+    return updated
+
+
 def _build_fallback_storyboard(
     brand: BrandProfile,
     plan: ContentPlan,
     research: ResearchBundle,
-    revision_feedback: str | None = None,
-    prev_count: int = 0,
 ) -> Storyboard:
     durations = _partition_duration(plan.target_duration_seconds)
     is_iphone = "iphone" in plan.product_focus.lower()
-    hook_text = research.selected_hooks[0] if research.selected_hooks else plan.hook_pillar
+
+    # Prefer user's edited plan.hook_pillar if customized, else research selected hook
+    default_mac_prefix = "Pure Product-First Demo"
+    default_ios_prefix = "Creator Velocity & Anti-Stigma"
+    if not plan.hook_pillar.startswith(default_mac_prefix) and not plan.hook_pillar.startswith(default_ios_prefix):
+        hook_text = plan.hook_pillar
+    else:
+        hook_text = research.selected_hooks[0] if research.selected_hooks else plan.hook_pillar
     if len(hook_text) > 74:
         hook_text = hook_text[:71].rstrip() + "..."
 
@@ -107,15 +234,11 @@ def _build_fallback_storyboard(
                     end_sec=end_s,
                     duration_sec=float(dur),
                     shot_type="Tight angled close-up on physical MacBook notch" if not is_iphone else "Warm amber studio close-up on iPhone desk stand",
-                    visual_description=(
-                        "External camera tilted slightly up toward dark MacBook screen over #060913->#2F5BFF blueprint grid; white monospaced text already scrolling inside the notch."
-                        if not is_iphone
-                        else "Warm amber circular softbox glow behind an iPhone on a round desk stand; Moody iOS camera UI active under Dynamic Island."
-                    ),
+                    visual_description=plan.visual_direction,
                     on_screen_text=hook_text,
-                    voiceover_line="Say exactly what you meant to say—without looking away from the lens." if not is_iphone else "Record ten videos in an hour without memorizing a single line.",
+                    voiceover_line=plan.key_message,
                     ui_overlay_cue="Crisp white pill-box monospaced hook + live notch text scroll",
-                    audio_cue="Immediate voiceover + subtle synth swell (zero silence at 0.0s)",
+                    audio_cue=plan.audio_direction,
                 )
             )
         elif idx == total_scenes:
@@ -142,7 +265,7 @@ def _build_fallback_storyboard(
                 label = "Voice-Follow Proof"
                 shot = "Macro push-in on camera lens & voice beam"
                 vis = (
-                    "Speaker pauses mid-sentence; the Moody notch text halts immediately, then resumes tracking syllable-by-syllable as speaking continues."
+                    f"Built for {plan.target_audience_segment}: speaker pauses mid-sentence; Moody notch text halts immediately, then resumes tracking syllable-by-syllable."
                 )
                 txt = "Scrolls with your voice. Pauses when you think."
                 vo = "Pause to think—it waits. Start talking—it follows your pace."
@@ -166,9 +289,6 @@ def _build_fallback_storyboard(
                 vo = "Go off-script anytime and jump right back to your next point."
                 ui = "6-digit encrypted P2P link indicator + Cue section highlight"
 
-            if revision_feedback:
-                vis = f"{vis} [Revised: {revision_feedback[:90]}]"
-
             scenes.append(
                 StoryboardScene(
                     scene_number=idx,
@@ -186,8 +306,6 @@ def _build_fallback_storyboard(
             )
 
     caption, pinned, dm_reply, hashtags = _build_caption_with_trends(plan, research)
-    if revision_feedback and "caption" in revision_feedback.lower():
-        caption = f"{caption}\n\n({revision_feedback[:100]})"
 
     return Storyboard(
         id=f"sb-{uuid.uuid4().hex[:8]}",
@@ -201,8 +319,8 @@ def _build_fallback_storyboard(
         pinned_comment=pinned,
         dm_auto_reply=dm_reply,
         hashtags=hashtags,
-        status="draft" if prev_count == 0 else "revising",
-        revision_count=prev_count,
+        status="draft",
+        revision_count=0,
     )
 
 
@@ -226,7 +344,6 @@ def generate_storyboard(brand: BrandProfile, req: StoryboardGenerateRequest) -> 
         return _build_fallback_storyboard(brand, req.plan, req.research)
 
     sb, mode = generate_structured(system_prompt, user_prompt, Storyboard, _fallback)
-    # Enforce exact planned duration & scene count integrity
     sb.plan_id = req.plan.id
     sb.research_id = req.research.id
     sb.total_duration_seconds = req.plan.target_duration_seconds
@@ -240,10 +357,10 @@ def revise_storyboard(brand: BrandProfile, req: StoryboardReviseRequest) -> tupl
         approved.status = "approved"
         return approved, "approved"
 
-    feedback = req.feedback or (
-        "Completely rethink the hook & pacing while staying true to @mjarosz.img hardware close-up taste."
+    feedback = (req.feedback or "").strip() or (
+        "Pivot to an alternative hook and visual angle."
         if req.decision == "disapprove"
-        else "Sharpen the opening hook and make the UI demo visually punchier."
+        else "Sharpen the opening hook and make Clip 2 visually punchier."
     )
 
     system_prompt = (
@@ -259,13 +376,7 @@ def revise_storyboard(brand: BrandProfile, req: StoryboardReviseRequest) -> tupl
     )
 
     def _fallback() -> Storyboard:
-        return _build_fallback_storyboard(
-            brand,
-            req.plan,
-            req.research,
-            revision_feedback=feedback,
-            prev_count=req.storyboard.revision_count + 1,
-        )
+        return _apply_feedback_to_storyboard(req.storyboard, feedback, req.decision, req.plan, req.research)
 
     revised, mode = generate_structured(system_prompt, user_prompt, Storyboard, _fallback)
     revised.status = "revising" if req.decision == "revise" else "disapproved"
