@@ -1,16 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
-  BarChart3,
-  CheckCircle2,
-  Edit3,
-  Palette,
+  Check,
+  ChevronDown,
   RotateCcw,
-  Save,
-  TrendingUp,
-  XCircle,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import type { BrandProfile } from "@/lib/api";
 
@@ -26,6 +24,8 @@ interface BrandTastePanelProps {
   loading: boolean;
 }
 
+const DURATIONS = [10, 15, 30, 60];
+
 export default function BrandTastePanel({
   brand,
   onUpdateBrand,
@@ -34,11 +34,14 @@ export default function BrandTastePanel({
   loading,
 }: BrandTastePanelProps) {
   const [editing, setEditing] = useState(false);
+  const [showBenchmarks, setShowBenchmarks] = useState(false);
   const [promiseDraft, setPromiseDraft] = useState(brand.brand_promise);
   const [worksDraft, setWorksDraft] = useState(brand.taste.what_works.join("\n"));
   const [failsDraft, setFailsDraft] = useState(brand.taste.what_fails.join("\n"));
   const [selectedDuration, setSelectedDuration] = useState(10);
-  const [selectedProduct, setSelectedProduct] = useState(brand.products[0]?.id || "moody_mac");
+  const [selectedProduct, setSelectedProduct] = useState(
+    brand.products[0]?.id || "moody_mac"
+  );
 
   const handleSave = async () => {
     await onUpdateBrand({
@@ -56,338 +59,400 @@ export default function BrandTastePanel({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Hero Card */}
-      <div className="moody-card rounded-2xl p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-3xl space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-500/10 px-3 py-1 font-mono text-xs text-blue-300">
-              PRE-RESEARCHED APP &amp; CREATOR TASTE INTELLIGENCE
-            </div>
-            <h2 className="text-2xl font-bold tracking-tight text-white">
-              {brand.app_name} — {brand.taste.creator_name} ({brand.taste.creator_handle})
+    <div className="space-y-8">
+      {/* Hero + Signature Moody Notch Motif */}
+      <section className="apple-surface overflow-hidden rounded-2xl p-6 sm:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-[62ch] space-y-3">
+            <p className="text-[13px] font-medium text-[var(--accent)]">
+              {brand.taste.creator_name} · {brand.taste.creator_handle}
+            </p>
+            <h2 className="apple-display text-3xl font-semibold text-[var(--label-primary)] sm:text-[34px]">
+              {brand.app_name}
             </h2>
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-[15px] leading-relaxed text-[var(--label-secondary)]">
               {brand.brand_promise}
             </p>
+
+            {/* Quiet Tabular Metrics Strip */}
+            <div className="tabular flex flex-wrap gap-x-6 gap-y-2 pt-2 text-[13px] text-[var(--label-secondary)]">
+              <span>
+                <strong className="font-semibold text-[var(--label-primary)]">
+                  {brand.taste.followers.toLocaleString()}
+                </strong>{" "}
+                followers
+              </span>
+              <span>
+                <strong className="font-semibold text-[var(--label-primary)]">
+                  {brand.taste.total_reels}
+                </strong>{" "}
+                reels audited
+              </span>
+              <span>
+                <strong className="font-semibold text-[var(--label-primary)]">
+                  {brand.taste.median_views.toLocaleString()}
+                </strong>{" "}
+                median views
+              </span>
+              <span>
+                <strong className="font-semibold text-[var(--green-text)]">
+                  100K – 1.2M
+                </strong>{" "}
+                breakouts
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Signature Craft Detail: Miniature MacBook Notch Prompter */}
+          <div
+            aria-hidden="true"
+            className="w-full max-w-[280px] shrink-0 overflow-hidden rounded-xl border border-black/15 bg-[#0A0F1F] p-3 text-white shadow-lg"
+          >
+            <div className="mx-auto mb-2 flex h-4 w-20 items-center justify-center rounded-b-md bg-black">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0A84FF]" />
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#101830] px-3 py-2.5">
+              <p className="font-mono text-[11px] leading-snug text-slate-200">
+                Say exactly what you meant to say—eyes locked on the lens.
+              </p>
+              <div className="mt-2 h-1 w-3/5 rounded-full bg-[#0A84FF]" />
+            </div>
+          </div>
+        </div>
+
+        {/* Action Bar: Segmented Pickers + Single Prominent Primary Action */}
+        <div className="mt-7 flex flex-col gap-4 border-t border-[var(--separator)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Product Segmented Control */}
+            <div
+              role="group"
+              aria-label="Select product"
+              className="inline-flex rounded-[10px] bg-[var(--bg-fill)] p-1"
+            >
+              {brand.products.map((p) => {
+                const active = selectedProduct === p.id;
+                const shortName = p.id.includes("mac")
+                  ? "Mac Notch"
+                  : p.id.includes("iphone")
+                  ? "iPhone"
+                  : "Remote & Cue";
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedProduct(p.id)}
+                    className={`apple-press rounded-[8px] px-3 py-1.5 text-[12px] font-medium transition-all ${
+                      active
+                        ? "bg-[var(--bg-grouped)] text-[var(--label-primary)] shadow-xs"
+                        : "text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                    }`}
+                  >
+                    {shortName}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Duration Segmented Control */}
+            <div
+              role="group"
+              aria-label="Select default duration"
+              className="tabular inline-flex rounded-[10px] bg-[var(--bg-fill)] p-1"
+            >
+              {DURATIONS.map((sec) => {
+                const active = selectedDuration === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setSelectedDuration(sec)}
+                    className={`apple-press rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium transition-all ${
+                      active
+                        ? "bg-[var(--bg-grouped)] text-[var(--label-primary)] shadow-xs"
+                        : "text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setEditing((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-medium text-slate-200 hover:border-blue-400/50"
+              className="apple-press inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--bg-fill)] px-3.5 py-2 text-[13px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-fill-hover)]"
             >
-              <Edit3 className="h-3.5 w-3.5" />
-              {editing ? "Cancel Edit" : "Edit Taste Rules"}
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {editing ? "Close Editor" : "Edit Taste"}
             </button>
+
             <button
               type="button"
-              onClick={onResetBrand}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+              disabled={loading}
+              onClick={() => onStartPlanning(selectedDuration, selectedProduct)}
+              className="apple-press inline-flex items-center gap-2 rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Default
+              {loading ? "Starting…" : "Start Content Plan"}
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
+      </section>
 
-        {/* Key Account Benchmarks */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-            <div className="font-mono text-[11px] text-slate-400">FOLLOWERS</div>
-            <div className="mt-1 text-xl font-bold text-white">
-              {brand.taste.followers.toLocaleString()}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-            <div className="font-mono text-[11px] text-slate-400">REELS AUDITED</div>
-            <div className="mt-1 text-xl font-bold text-white">
-              {brand.taste.total_reels}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-            <div className="font-mono text-[11px] text-slate-400">MEDIAN VIEWS</div>
-            <div className="mt-1 text-xl font-bold text-amber-300">
-              {brand.taste.median_views.toLocaleString()}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-            <div className="font-mono text-[11px] text-slate-400">TOP BREAKOUTS</div>
-            <div className="mt-1 text-xl font-bold text-emerald-400">
-              100K – 1.2M
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Inline Editor if toggled */}
-      {editing && (
-        <div className="moody-card space-y-4 rounded-2xl border-blue-500/40 p-6">
-          <h3 className="text-sm font-semibold text-white">
-            Customize Brand Promise &amp; Taste Rules
-          </h3>
-          <div>
-            <label className="mb-1 block font-mono text-xs text-slate-400">
-              Brand Promise
-            </label>
-            <textarea
-              rows={2}
-              value={promiseDraft}
-              onChange={(e) => setPromiseDraft(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="mb-1 block font-mono text-xs text-emerald-300">
-                What Works (one per line)
-              </label>
-              <textarea
-                rows={6}
-                value={worksDraft}
-                onChange={(e) => setWorksDraft(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-mono text-xs text-rose-300">
-                What Fails (one per line)
-              </label>
-              <textarea
-                rows={6}
-                value={failsDraft}
-                onChange={(e) => setFailsDraft(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#2F5BFF] px-4 py-2 text-sm font-medium text-white hover:bg-blue-600"
+      {/* Progressive Disclosure: Taste Rule Editor */}
+      <AnimatePresence>
+        {editing && (
+          <motion.section
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+            className="overflow-hidden"
           >
-            <Save className="h-4 w-4" />
-            Save Updated Taste Profile
-          </button>
-        </div>
-      )}
-
-      {/* Color Palette + Products + Audience */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Color Palette & Visual DNA */}
-        <div className="moody-card rounded-2xl p-5">
-          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
-            <Palette className="h-4 w-4 text-blue-400" />
-            Color Palette &amp; Visual DNA
-          </div>
-          <div className="space-y-2.5">
-            {brand.color_palette.map((c) => (
-              <div
-                key={c.hex}
-                className="flex items-center gap-3 rounded-xl border border-slate-800/90 bg-slate-950/60 p-2.5"
-              >
-                <span
-                  className="h-8 w-8 shrink-0 rounded-lg border border-white/15"
-                  style={{ backgroundColor: c.hex }}
+            <div className="apple-surface space-y-4 rounded-2xl p-6">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[15px] font-semibold text-[var(--label-primary)]">
+                  Customize Brand &amp; Creator Taste
+                </h3>
+                <button
+                  type="button"
+                  onClick={onResetBrand}
+                  className="apple-press inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restore Defaults
+                </button>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--label-secondary)]">
+                  Brand Promise
+                </label>
+                <textarea
+                  rows={2}
+                  value={promiseDraft}
+                  onChange={(e) => setPromiseDraft(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3.5 py-2.5 text-[13px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
                 />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs font-medium text-white">
-                    <span>{c.name}</span>
-                    <span className="font-mono text-[10px] text-slate-400">{c.hex}</span>
-                  </div>
-                  <div className="truncate text-[11px] text-slate-400">{c.usage}</div>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-[var(--green-text)]">
+                    What Works (one per line)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={worksDraft}
+                    onChange={(e) => setWorksDraft(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3.5 py-2.5 text-[13px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-[var(--red-text)]">
+                    What Fails (one per line)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={failsDraft}
+                    onChange={(e) => setFailsDraft(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3.5 py-2.5 text-[13px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  />
                 </div>
               </div>
-            ))}
-          </div>
-          <p className="mt-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">
-            <span className="font-mono text-[10px] text-blue-300">TYPOGRAPHY: </span>
-            {brand.typography_style}
-          </p>
-        </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="apple-press rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
-        {/* Core Product Lineup */}
-        <div className="moody-card rounded-2xl p-5">
-          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
-            <TrendingUp className="h-4 w-4 text-blue-400" />
-            Core Products &amp; Funnel
-          </div>
-          <div className="space-y-3">
+      {/* Taste Signals: Two Clean Grouped Lists */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="apple-surface rounded-2xl p-5">
+          <h3 className="mb-3 text-[14px] font-semibold text-[var(--label-primary)]">
+            What Worked (100K – 1.2M Reels)
+          </h3>
+          <ul className="divide-y divide-[var(--separator)]">
+            {brand.taste.what_works.map((item) => (
+              <li
+                key={item}
+                className="flex items-start gap-2.5 py-2.5 text-[13px] text-[var(--label-primary)] first:pt-0 last:pb-0"
+              >
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green-text)]" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="apple-surface rounded-2xl p-5">
+          <h3 className="mb-3 text-[14px] font-semibold text-[var(--label-primary)]">
+            What Underperformed
+          </h3>
+          <ul className="divide-y divide-[var(--separator)]">
+            {brand.taste.what_fails.map((item) => (
+              <li
+                key={item}
+                className="flex items-start gap-2.5 py-2.5 text-[13px] text-[var(--label-secondary)] first:pt-0 last:pb-0"
+              >
+                <X className="mt-0.5 h-4 w-4 shrink-0 text-[var(--red-text)]" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {/* Product Suite & Visual Palette (Quiet Inset Grouped Rows) */}
+      <div className="grid gap-6 lg:grid-cols-5">
+        <section className="apple-surface rounded-2xl p-5 lg:col-span-3">
+          <h3 className="mb-3 text-[14px] font-semibold text-[var(--label-primary)]">
+            Product Lineup &amp; Funnel Triggers
+          </h3>
+          <div className="divide-y divide-[var(--separator)]">
             {brand.products.map((p) => (
               <div
                 key={p.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5"
+                className="flex flex-col justify-between gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-xs font-semibold text-white">{p.name}</div>
-                  <span className="shrink-0 rounded-md bg-blue-500/15 px-2 py-0.5 font-mono text-[10px] text-blue-300">
-                    DM: &quot;{p.cta_keyword}&quot;
-                  </span>
+                <div>
+                  <div className="text-[13px] font-semibold text-[var(--label-primary)]">
+                    {p.name}
+                  </div>
+                  <div className="text-[12px] text-[var(--label-secondary)]">
+                    {p.platform} · {p.pricing}
+                  </div>
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">
-                  {p.platform} • {p.pricing}
-                </div>
-                <p className="mt-1.5 text-xs text-slate-300">{p.tagline}</p>
+                <span className="inline-flex w-fit shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent)]">
+                  Comment &ldquo;{p.cta_keyword}&rdquo;
+                </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Target Audience & Objections */}
-        <div className="moody-card rounded-2xl p-5">
-          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
-            <BarChart3 className="h-4 w-4 text-blue-400" />
-            Target Audience &amp; Objections
-          </div>
-          <ul className="space-y-2 text-xs text-slate-300">
-            {brand.target_audience.map((aud) => (
-              <li
-                key={aud}
-                className="rounded-lg border border-slate-800/80 bg-slate-950/50 px-3 py-2"
-              >
-                {aud}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-4 font-mono text-[11px] text-amber-300">
-            KEY OBJECTIONS TO PREEMPT
-          </div>
-          <ul className="mt-2 space-y-1.5 text-[11px] text-slate-400">
-            {brand.objections_to_preempt.slice(0, 4).map((obj) => (
-              <li key={obj}>• {obj}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* What Works vs What Fails */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="moody-card rounded-2xl border-emerald-500/20 p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-300">
-            <CheckCircle2 className="h-4 w-4" />
-            What Worked on @mjarosz.img (100K – 1.2M Views)
-          </div>
-          <ul className="space-y-2 text-xs text-slate-200">
-            {brand.taste.what_works.map((item) => (
-              <li key={item} className="flex gap-2">
-                <span className="text-emerald-400">✓</span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="moody-card rounded-2xl border-rose-500/20 p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-rose-300">
-            <XCircle className="h-4 w-4" />
-            What Failed (1.4K Talking-Head &amp; 8-Like Carousels)
-          </div>
-          <ul className="space-y-2 text-xs text-slate-300">
-            {brand.taste.what_fails.map((item) => (
-              <li key={item} className="flex gap-2">
-                <span className="text-rose-400">✕</span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Reel Benchmarks Table */}
-      <div className="moody-card rounded-2xl p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">
-          Researched @mjarosz.img Post Benchmarks Driving the Default Plan
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-800 font-mono text-[11px] text-slate-400">
-                <th className="py-2 pr-4">POST / FORMAT</th>
-                <th className="py-2 pr-4">VIEWS</th>
-                <th className="py-2 pr-4">COMMENTS</th>
-                <th className="py-2 pr-4">SHARES</th>
-                <th className="py-2 pr-4">CTA</th>
-                <th className="py-2">TAKEAWAY</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {brand.benchmarks.map((b) => (
-                <tr key={b.id} className="text-slate-300">
-                  <td className="py-2.5 pr-4">
-                    <div className="font-medium text-white">{b.title}</div>
-                    <div className="text-[11px] text-slate-400">{b.format}</div>
-                  </td>
-                  <td className="py-2.5 pr-4 font-mono">
-                    <span
-                      className={
-                        b.verdict === "winner"
-                          ? "text-emerald-400"
-                          : b.verdict === "mid"
-                          ? "text-amber-300"
-                          : "text-rose-400"
-                      }
-                    >
-                      {b.views > 0 ? b.views.toLocaleString() : "Carousel"}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-4 font-mono">{b.comments.toLocaleString()}</td>
-                  <td className="py-2.5 pr-4 font-mono">{b.shares.toLocaleString()}</td>
-                  <td className="py-2.5 pr-4">{b.cta_type}</td>
-                  <td className="py-2.5 text-slate-400">{b.takeaway}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Launch Stage 2 CTA */}
-      <div className="moody-card flex flex-col gap-4 rounded-2xl border-[#2F5BFF]/40 bg-gradient-to-r from-[#0B1226] to-[#132049] p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-base font-semibold text-white">
-            Ready to build a plan from this taste profile?
+        <section className="apple-surface rounded-2xl p-5 lg:col-span-2">
+          <h3 className="mb-3 text-[14px] font-semibold text-[var(--label-primary)]">
+            Brand Palette
           </h3>
-          <p className="mt-1 text-xs text-slate-300">
-            Pick your starting product and default video duration (you can revise anything in Stage 2 chat).
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={selectedProduct}
-            onChange={(e) => setSelectedProduct(e.target.value)}
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-          >
-            {brand.products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name.split("–")[0].trim()}
-              </option>
+          <div className="divide-y divide-[var(--separator)]">
+            {brand.color_palette.map((c) => (
+              <div
+                key={c.hex}
+                className="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+              >
+                <span
+                  className="h-5 w-5 shrink-0 rounded-full border border-black/15"
+                  style={{ backgroundColor: c.hex }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-medium text-[var(--label-primary)]">
+                    {c.name}
+                  </div>
+                </div>
+                <span className="tabular font-mono text-[11px] text-[var(--label-secondary)]">
+                  {c.hex}
+                </span>
+              </div>
             ))}
-          </select>
-
-          <select
-            value={selectedDuration}
-            onChange={(e) => setSelectedDuration(Number(e.target.value))}
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
-          >
-            <option value={10}>10s Reel</option>
-            <option value={15}>15s Reel</option>
-            <option value={30}>30s Reel</option>
-            <option value={60}>60s Deep Demo</option>
-          </select>
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => onStartPlanning(selectedDuration, selectedProduct)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#2F5BFF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(47,91,255,0.45)] hover:bg-blue-600 disabled:opacity-50"
-          >
-            {loading ? "Starting Planner..." : "Launch Planning Agent"}
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
+          </div>
+        </section>
       </div>
+
+      {/* Progressive Disclosure: Audited Benchmarks */}
+      <section className="apple-surface rounded-2xl">
+        <button
+          type="button"
+          onClick={() => setShowBenchmarks((v) => !v)}
+          className="apple-press flex w-full items-center justify-between px-5 py-4 text-left"
+        >
+          <div>
+            <div className="text-[14px] font-semibold text-[var(--label-primary)]">
+              Audited @mjarosz.img Post Benchmarks ({brand.benchmarks.length})
+            </div>
+            <div className="text-[12px] text-[var(--label-secondary)]">
+              Inspect individual Reels view counts, shares, and DM trigger lift
+            </div>
+          </div>
+          <ChevronDown
+            className={`h-4 w-4 text-[var(--label-secondary)] transition-transform duration-200 ${
+              showBenchmarks ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        <AnimatePresence>
+          {showBenchmarks && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ type: "spring", bounce: 0, duration: 0.28 }}
+              className="overflow-hidden border-t border-[var(--separator)]"
+            >
+              <div className="overflow-x-auto px-5 py-3">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[var(--separator)] text-[11px] font-medium text-[var(--label-tertiary)]">
+                      <th className="py-2 pr-4">Post</th>
+                      <th className="py-2 pr-4">Views</th>
+                      <th className="py-2 pr-4">Comments</th>
+                      <th className="py-2 pr-4">Shares</th>
+                      <th className="py-2">Takeaway</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--separator)]">
+                    {brand.benchmarks.map((b) => (
+                      <tr key={b.id}>
+                        <td className="py-2.5 pr-4">
+                          <div className="font-medium text-[var(--label-primary)]">
+                            {b.title}
+                          </div>
+                          <div className="text-[12px] text-[var(--label-secondary)]">
+                            {b.format} · {b.cta_type}
+                          </div>
+                        </td>
+                        <td className="tabular py-2.5 pr-4 font-medium">
+                          <span
+                            style={{
+                              color:
+                                b.verdict === "winner"
+                                  ? "var(--green-text)"
+                                  : b.verdict === "mid"
+                                  ? "var(--orange-text)"
+                                  : "var(--red-text)",
+                            }}
+                          >
+                            {b.views > 0 ? b.views.toLocaleString() : "Carousel"}
+                          </span>
+                        </td>
+                        <td className="tabular py-2.5 pr-4 text-[var(--label-secondary)]">
+                          {b.comments.toLocaleString()}
+                        </td>
+                        <td className="tabular py-2.5 pr-4 text-[var(--label-secondary)]">
+                          {b.shares.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 text-[12px] text-[var(--label-secondary)]">
+                          {b.takeaway}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
     </div>
   );
 }
