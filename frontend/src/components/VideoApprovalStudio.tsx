@@ -3,13 +3,11 @@
 import React, { useState } from "react";
 import {
   Check,
-  CheckCircle2,
+  ChevronDown,
   Copy,
-  Cpu,
-  DollarSign,
   Download,
   Film,
-  RefreshCw,
+  RotateCcw,
   Sparkles,
 } from "lucide-react";
 import type {
@@ -42,6 +40,7 @@ export default function VideoApprovalStudio({
 }: VideoApprovalStudioProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [approvalNote, setApprovalNote] = useState("");
+  const [showPanelNotes, setShowPanelNotes] = useState(false);
 
   const copyText = (key: string, val: string) => {
     navigator.clipboard.writeText(val);
@@ -61,9 +60,9 @@ export default function VideoApprovalStudio({
     };
     const names: Record<ClipAllocation["assigned_engine"], string> = {
       veo_standard: "Google Veo 3.1 Standard",
-      veo_fast: "Google Veo 3.1 Fast (Cost-Optimized)",
+      veo_fast: "Google Veo 3.1 Fast",
       omni_adapter: "Omni Video Adapter",
-      programmatic_ui: "Programmatic UI + FFmpeg ($0/s)",
+      programmatic_ui: "Programmatic UI + FFmpeg",
     };
 
     const nextAllocs = clipPlan.allocations.map((a) => {
@@ -110,66 +109,100 @@ export default function VideoApprovalStudio({
 
   return (
     <div className="space-y-6">
-      {/* Cost Optimization & VO Constraints Panel */}
-      <div className="moody-card rounded-2xl p-5">
+      {/* Cost Optimization Summary + Single Primary Render Button */}
+      <section className="apple-surface rounded-2xl p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-blue-400" />
-              <span className="font-mono text-[11px] text-blue-300">
-                STAGE 5 — VO / GEMINI VIDEO / OMNI CLIP PANEL &amp; STITCHER
-              </span>
-            </div>
-            <h2 className="mt-1 text-lg font-bold text-white">
-              Cost-Effective Multi-Model Routing &amp; Paka Prompting Agent
+            <h2 className="apple-display text-[20px] font-semibold text-[var(--label-primary)]">
+              VO / Veo &amp; Omni Clip Routing
             </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2 font-mono text-xs">
-              <span className="text-slate-400">NAIVE VEO STD: </span>
-              <span className="text-slate-300 line-through">
+            <p className="tabular mt-1 text-[13px] text-[var(--label-secondary)]">
+              Estimated spend:{" "}
+              <strong className="text-[var(--label-primary)]">
+                ${clipPlan.total_estimated_cost_usd.toFixed(2)}
+              </strong>{" "}
+              <span className="line-through opacity-70">
                 ${clipPlan.naive_cost_usd.toFixed(2)}
+              </span>{" "}
+              ·{" "}
+              <span className="font-medium text-[var(--green-text)]">
+                {clipPlan.savings_percent}% saved
               </span>
-            </div>
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 font-mono text-xs text-emerald-300">
-              <DollarSign className="mr-1 inline h-3.5 w-3.5" />
-              OPTIMIZED: ${clipPlan.total_estimated_cost_usd.toFixed(2)} (
-              {clipPlan.savings_percent}% SAVED)
-            </div>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onBackToStoryboard}
+              className="apple-press rounded-[10px] bg-[var(--bg-fill)] px-3.5 py-2 text-[13px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-fill-hover)]"
+            >
+              Back to Storyboard
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={onCreateVideo}
+              className="apple-press inline-flex items-center gap-2 rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {loading
+                ? "Rendering & Stitching…"
+                : videoResult
+                ? "Re-Render Video"
+                : "Generate & Stitch Video"}
+            </button>
           </div>
         </div>
 
-        {/* Panel Dialogue */}
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {clipPlan.panel_dialogue.map((turn, i) => (
-            <div
-              key={i}
-              className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-white">{turn.speaker}</span>
-                <span className="rounded bg-blue-500/15 px-1.5 py-0.5 font-mono text-[10px] text-blue-300">
-                  {turn.stance}
-                </span>
-              </div>
-              <p className="mt-1.5 leading-relaxed text-slate-300">{turn.point}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+        {/* Progressive Disclosure: VO Panel Reasoning */}
+        <button
+          type="button"
+          onClick={() => setShowPanelNotes((v) => !v)}
+          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--accent)]"
+        >
+          <span>
+            {showPanelNotes ? "Hide" : "Show"} VO Constraint &amp; Prompting Panel Notes
+          </span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              showPanelNotes ? "rotate-180" : ""
+            }`}
+          />
+        </button>
 
-      {/* Clip Allocation & Editable Prompts */}
-      <div className="space-y-3">
+        {showPanelNotes && (
+          <div className="mt-3 grid gap-3 border-t border-[var(--separator)] pt-4 md:grid-cols-3">
+            {clipPlan.panel_dialogue.map((turn, i) => (
+              <div
+                key={i}
+                className="rounded-xl bg-[var(--bg-grouped-secondary)] p-3.5 text-[12px]"
+              >
+                <div className="font-semibold text-[var(--label-primary)]">
+                  {turn.speaker}
+                </div>
+                <p className="mt-1 leading-relaxed text-[var(--label-secondary)]">
+                  {turn.point}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Per-Clip Routing & Editable Model Prompts */}
+      <section className="apple-surface divide-y divide-[var(--separator)] rounded-2xl">
         {clipPlan.allocations.map((alloc) => (
-          <div key={alloc.scene_number} className="moody-card rounded-2xl p-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-lg bg-[#2F5BFF]/20 px-2.5 py-1 font-mono text-xs font-semibold text-blue-300">
-                  CLIP {alloc.scene_number} ({alloc.duration_sec}s)
+          <div key={alloc.scene_number} className="space-y-3 p-5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="tabular rounded-md bg-[var(--bg-fill)] px-2 py-0.5 text-[12px] font-semibold text-[var(--label-primary)]">
+                  Clip {alloc.scene_number} · {alloc.duration_sec}s
                 </span>
-                <span className="text-sm font-semibold text-white">{alloc.label}</span>
-                <span className="font-mono text-xs text-emerald-300">
+                <span className="text-[14px] font-semibold text-[var(--label-primary)]">
+                  {alloc.label}
+                </span>
+                <span className="tabular text-[12px] font-medium text-[var(--green-text)]">
                   ${alloc.estimated_cost_usd.toFixed(2)}
                 </span>
               </div>
@@ -182,109 +215,71 @@ export default function VideoApprovalStudio({
                     e.target.value as ClipAllocation["assigned_engine"]
                   )
                 }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+                className="rounded-[10px] border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3 py-1.5 text-[12px] font-medium text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
               >
-                <option value="veo_standard">Google Veo 3.1 Standard ($0.40/s)</option>
-                <option value="veo_fast">Google Veo 3.1 Fast ($0.15/s)</option>
-                <option value="omni_adapter">Omni Video Adapter ($0.12/s)</option>
-                <option value="programmatic_ui">
-                  Programmatic UI + FFmpeg ($0.00/s)
-                </option>
+                <option value="veo_standard">Veo 3.1 Standard ($0.40/s)</option>
+                <option value="veo_fast">Veo 3.1 Fast ($0.15/s)</option>
+                <option value="omni_adapter">Omni Adapter ($0.12/s)</option>
+                <option value="programmatic_ui">Programmatic UI + FFmpeg ($0)</option>
               </select>
             </div>
 
-            <div className="mt-2 grid gap-3 lg:grid-cols-2">
-              <div className="space-y-1 text-xs text-slate-300">
-                <div>
-                  <span className="font-mono text-[10px] text-amber-300">
-                    VO CONSTRAINT:{" "}
-                  </span>
-                  {alloc.vo_constraint_note}
-                </div>
-                <div>
-                  <span className="font-mono text-[10px] text-blue-300">
-                    ROUTER RATIONALE:{" "}
-                  </span>
-                  {alloc.rationale}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-mono text-[10px] text-slate-400">
-                  PAKA PROMPT (EDITABLE BEFORE GENERATION)
-                </label>
-                <textarea
-                  rows={2}
-                  value={alloc.model_prompt}
-                  onChange={(e) =>
-                    handlePromptChange(alloc.scene_number, e.target.value)
-                  }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-[11px] text-slate-200 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
+            <div className="text-[12px] text-[var(--label-secondary)]">
+              {alloc.vo_constraint_note}
             </div>
+
+            <textarea
+              rows={2}
+              value={alloc.model_prompt}
+              onChange={(e) => handlePromptChange(alloc.scene_number, e.target.value)}
+              aria-label={`Prompt for clip ${alloc.scene_number}`}
+              className="w-full rounded-xl border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3 py-2 font-mono text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+            />
           </div>
         ))}
-      </div>
+      </section>
 
-      {/* Render / Stitch Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBackToStoryboard}
-          className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-medium text-slate-300 hover:text-white"
-        >
-          ← Back to Storyboard
-        </button>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={onCreateVideo}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#2F5BFF] px-6 py-3 text-sm font-semibold text-white shadow-[0_0_26px_rgba(47,91,255,0.45)] hover:bg-blue-600 disabled:opacity-50"
-        >
-          <Sparkles className="h-4 w-4" />
-          {loading
-            ? "Generating Clips & Stitching via FFmpeg..."
-            : videoResult
-            ? "Re-Render & Stitch Clips"
-            : "Generate Multi-Clip Video & Stitch"}
-        </button>
-      </div>
-
-      {/* Final Video Player + Launch Kit Approval */}
+      {/* Final Stitched Video Preview & Developer Approval */}
       {videoResult && (
-        <div className="moody-card rounded-2xl border-blue-500/40 p-6">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <section className="apple-surface rounded-2xl p-6">
+          <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="flex items-center gap-2">
-                <Film className="h-4 w-4 text-emerald-400" />
-                <span className="font-mono text-xs text-emerald-300">
-                  FINAL VIDEO READY FOR APPROVAL
-                </span>
+              <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--green-text)]">
+                <Film className="h-3.5 w-3.5" />
+                <span>Ready for Final Sign-Off</span>
               </div>
-              <h3 className="mt-1 text-lg font-bold text-white">
+              <h3 className="apple-display mt-0.5 text-[20px] font-semibold text-[var(--label-primary)]">
                 Stitched {videoResult.final_duration_sec}s Reel ({videoResult.resolution})
               </h3>
-              <p className="text-xs text-slate-400">{videoResult.mode_summary}</p>
+              <p className="text-[12px] text-[var(--label-secondary)]">
+                {videoResult.mode_summary}
+              </p>
             </div>
 
             <span
-              className={`rounded-full px-3 py-1 font-mono text-xs uppercase ${
-                videoResult.approval_status === "approved"
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : videoResult.approval_status === "changes_requested"
-                  ? "bg-amber-500/20 text-amber-300"
-                  : "bg-blue-500/20 text-blue-300"
-              }`}
+              className="w-fit rounded-full px-3 py-1 text-[12px] font-medium capitalize"
+              style={{
+                backgroundColor:
+                  videoResult.approval_status === "approved"
+                    ? "var(--green-soft)"
+                    : videoResult.approval_status === "changes_requested"
+                    ? "var(--orange-soft)"
+                    : "var(--accent-soft)",
+                color:
+                  videoResult.approval_status === "approved"
+                    ? "var(--green-text)"
+                    : videoResult.approval_status === "changes_requested"
+                    ? "var(--orange-text)"
+                    : "var(--accent)",
+              }}
             >
               {videoResult.approval_status.replace("_", " ")}
             </span>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-12">
-            {/* Video Player */}
-            <div className="flex flex-col items-center rounded-2xl border border-slate-800 bg-black/70 p-4 lg:col-span-5">
+            {/* Cinema Frame (Dark media stage per Apple media guidelines) */}
+            <div className="flex flex-col items-center rounded-2xl bg-[#0B0B0D] p-5 lg:col-span-5">
               {videoResult.final_video_url ? (
                 <>
                   <video
@@ -292,44 +287,43 @@ export default function VideoApprovalStudio({
                     src={videoResult.final_video_url}
                     controls
                     playsInline
-                    className="max-h-[480px] w-auto rounded-xl border border-blue-500/30 shadow-[0_0_30px_rgba(47,91,255,0.25)]"
+                    className="max-h-[460px] w-auto rounded-xl border border-white/10"
                   />
                   <a
                     href={videoResult.final_video_url}
                     download={`moody_reel_${videoResult.job_id}.mp4`}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/15 px-4 py-2.5 text-xs font-semibold text-blue-200 hover:bg-blue-500/25"
+                    className="apple-press mt-4 inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-white/12 px-4 py-2.5 text-[13px] font-medium text-white hover:bg-white/20"
                   >
                     <Download className="h-4 w-4" />
                     Download Stitched Video
                   </a>
                 </>
               ) : (
-                <div className="rounded-xl border border-slate-800 bg-slate-950 p-6 text-center text-xs text-slate-300">
-                  Demo preview rendered. Run <code className="text-blue-300">./start.sh</code> locally for full FFmpeg MP4 + live Veo generation.
+                <div className="rounded-xl p-6 text-center text-[13px] text-slate-300">
+                  Run <code>./start.sh</code> locally for full FFmpeg MP4 + live Veo rendering.
                 </div>
               )}
             </div>
 
-            {/* Launch Kit + Clip Strip + Final Approval */}
-            <div className="flex flex-col justify-between space-y-4 lg:col-span-7">
-              {/* Individual Stitched Clips */}
+            {/* Launch Kit & Approval Controls */}
+            <div className="flex flex-col justify-between space-y-5 lg:col-span-7">
               <div>
-                <div className="mb-2 font-mono text-[10px] text-slate-400">
-                  INDIVIDUAL STITCHED CLIPS ({videoResult.clips.length})
+                <div className="mb-2 text-[12px] font-medium text-[var(--label-secondary)]">
+                  Generated Clips ({videoResult.clips.length})
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-3">
                   {videoResult.clips.map((c) => (
                     <a
                       key={c.scene_number}
                       href={c.clip_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs hover:border-blue-400/50"
+                      className="apple-press flex items-center justify-between rounded-xl bg-[var(--bg-grouped-secondary)] px-3 py-2 text-[12px] hover:bg-[var(--bg-fill-hover)]"
                     >
-                      <span className="font-medium text-white">
+                      <span className="tabular font-medium text-[var(--label-primary)]">
                         Clip {c.scene_number} ({c.duration_sec}s)
                       </span>
-                      <span className="font-mono text-[10px] text-blue-300">
+                      <span className="text-[11px] text-[var(--label-secondary)]">
                         {c.mode}
                       </span>
                     </a>
@@ -337,11 +331,10 @@ export default function VideoApprovalStudio({
                 </div>
               </div>
 
-              {/* Copyable Caption & DM Trigger */}
-              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-xs">
+              <div className="space-y-3 rounded-xl bg-[var(--bg-grouped-secondary)] p-4 text-[13px]">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-emerald-300">
-                    INSTAGRAM CAPTION + TRENDING KEYWORDS
+                  <span className="text-[12px] font-semibold text-[var(--label-primary)]">
+                    Caption &amp; Hashtags
                   </span>
                   <button
                     type="button"
@@ -351,27 +344,27 @@ export default function VideoApprovalStudio({
                         `${videoResult.caption_final}\n\n${videoResult.hashtags.join(" ")}`
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[10px] text-slate-200 hover:bg-slate-700"
+                    className="apple-press inline-flex items-center gap-1 rounded-md bg-[var(--bg-grouped)] px-2.5 py-1 text-[11px] font-medium text-[var(--label-primary)] shadow-2xs"
                   >
                     {copiedKey === "caption" ? (
-                      <Check className="h-3 w-3 text-emerald-400" />
+                      <Check className="h-3 w-3 text-[var(--green-text)]" />
                     ) : (
                       <Copy className="h-3 w-3" />
                     )}
-                    Copy Caption
+                    Copy
                   </button>
                 </div>
-                <p className="whitespace-pre-wrap text-slate-200">
+                <p className="whitespace-pre-wrap text-[var(--label-secondary)]">
                   {videoResult.caption_final}
                 </p>
-                <div className="font-mono text-[11px] text-blue-300">
+                <div className="text-[12px] text-[var(--accent)]">
                   {videoResult.hashtags.join(" ")}
                 </div>
 
-                <div className="border-t border-slate-800 pt-2.5">
+                <div className="border-t border-[var(--separator)] pt-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] text-amber-300">
-                      PINNED COMMENT &amp; AUTO-DM
+                    <span className="text-[12px] font-semibold text-[var(--label-primary)]">
+                      Pinned Comment &amp; DM Reply
                     </span>
                     <button
                       type="button"
@@ -381,33 +374,32 @@ export default function VideoApprovalStudio({
                           `Pinned: ${videoResult.pinned_comment}\nAuto-DM: ${videoResult.dm_auto_reply}`
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[10px] text-slate-200 hover:bg-slate-700"
+                      className="apple-press inline-flex items-center gap-1 rounded-md bg-[var(--bg-grouped)] px-2.5 py-1 text-[11px] font-medium text-[var(--label-primary)] shadow-2xs"
                     >
                       {copiedKey === "dm" ? (
-                        <Check className="h-3 w-3 text-emerald-400" />
+                        <Check className="h-3 w-3 text-[var(--green-text)]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
-                      Copy Funnel
+                      Copy
                     </button>
                   </div>
-                  <div className="mt-1 text-slate-200">
-                    <strong>Pinned:</strong> {videoResult.pinned_comment}
+                  <div className="mt-1 text-[12px] text-[var(--label-primary)]">
+                    {videoResult.pinned_comment}
                   </div>
-                  <div className="mt-0.5 text-slate-400">
-                    <strong>Auto-DM:</strong> {videoResult.dm_auto_reply}
+                  <div className="mt-0.5 text-[12px] text-[var(--label-secondary)]">
+                    {videoResult.dm_auto_reply}
                   </div>
                 </div>
               </div>
 
-              {/* Developer Final Sign-Off */}
-              <div className="space-y-2.5 border-t border-slate-800 pt-3">
+              <div className="space-y-3 border-t border-[var(--separator)] pt-4">
                 <input
                   type="text"
                   value={approvalNote}
                   onChange={(e) => setApprovalNote(e.target.value)}
-                  placeholder="Optional approval note or change request..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                  placeholder="Optional approval note or change request…"
+                  className="w-full rounded-[10px] border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3.5 py-2 text-[13px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:border-[var(--accent)] focus:outline-none"
                 />
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -416,30 +408,30 @@ export default function VideoApprovalStudio({
                     onClick={() =>
                       onApproveVideo("request_changes", approvalNote || undefined)
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
+                    className="apple-press inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--bg-fill)] px-4 py-2 text-[13px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-fill-hover)]"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                     Request Changes
                   </button>
                   <button
                     type="button"
                     disabled={loading}
                     onClick={() => onApproveVideo("approve", approvalNote || undefined)}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                    className="apple-press inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)]"
                   >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Approve Final Video &amp; Launch Kit
+                    <Check className="h-4 w-4" />
+                    Approve Launch Kit
                   </button>
                 </div>
                 {videoResult.approval_note && (
-                  <p className="font-mono text-[11px] text-emerald-300">
-                    Status Note: {videoResult.approval_note}
+                  <p className="text-[12px] font-medium text-[var(--green-text)]">
+                    {videoResult.approval_note}
                   </p>
                 )}
               </div>
             </div>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
