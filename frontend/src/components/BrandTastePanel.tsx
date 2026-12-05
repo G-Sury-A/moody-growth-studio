@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
@@ -42,6 +42,12 @@ export default function BrandTastePanel({
   const [selectedProduct, setSelectedProduct] = useState(
     brand.products[0]?.id || "moody_mac"
   );
+
+  useEffect(() => {
+    setPromiseDraft(brand.brand_promise);
+    setWorksDraft(brand.taste.what_works.join("\n"));
+    setFailsDraft(brand.taste.what_fails.join("\n"));
+  }, [brand]);
 
   const handleSave = async () => {
     await onUpdateBrand({
@@ -219,8 +225,9 @@ export default function BrandTastePanel({
                 </h3>
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={onResetBrand}
-                  className="apple-press inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                  className="apple-press inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)] disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Restore Defaults
@@ -264,8 +271,9 @@ export default function BrandTastePanel({
               <div className="flex justify-end">
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={handleSave}
-                  className="apple-press rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  className="apple-press rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
                   Save Changes
                 </button>
