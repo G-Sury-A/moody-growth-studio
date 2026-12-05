@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import StageStepper, { StageId } from "@/components/StageStepper";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import StageStepper, { STAGE_META, StageId } from "@/components/StageStepper";
 import BrandTastePanel from "@/components/BrandTastePanel";
 import PlanningWorkspace from "@/components/PlanningWorkspace";
 import ResearchPanel from "@/components/ResearchPanel";
@@ -102,10 +103,7 @@ export default function MoodyGrowthStudioPage() {
       if (!plan) return;
       const res = await studioApi.decidePlan(plan, decision, feedback);
       setPlan(res.plan);
-      setPlanMessages((prev) => [
-        ...prev,
-        { role: "agent", content: res.reply },
-      ]);
+      setPlanMessages((prev) => [...prev, { role: "agent", content: res.reply }]);
       if (decision === "approve") {
         const rb = await studioApi.runResearch(res.plan);
         setResearch(rb);
@@ -167,85 +165,121 @@ export default function MoodyGrowthStudioPage() {
       setVideoResult(updated);
     });
 
+  const activeMeta = STAGE_META.find((s) => s.id === stage) || STAGE_META[0];
+
   return (
-    <div className="min-h-screen pb-16">
-      <StageStepper
-        currentStage={stage}
-        unlockedStages={unlockedStages}
-        onSelectStage={setStage}
-        health={health}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <StageStepper
+          currentStage={stage}
+          unlockedStages={unlockedStages}
+          onSelectStage={setStage}
+          health={health}
+          plan={plan}
+        />
 
-      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        {error && (
-          <div className="mb-5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-            <strong>Error:</strong> {error}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Translucent macOS Toolbar Header (Functional Layer) */}
+          <div className="liquid-chrome sticky top-0 z-20 hidden items-center justify-between border-b px-8 py-3.5 lg:flex">
+            <div>
+              <h1 className="apple-display text-[17px] font-semibold text-[var(--label-primary)]">
+                {activeMeta.label}
+              </h1>
+              <p className="text-[12px] text-[var(--label-secondary)]">
+                {activeMeta.subtitle}
+              </p>
+            </div>
+            {loading && (
+              <div className="flex items-center gap-2 rounded-full bg-[var(--bg-fill)] px-3 py-1 text-[12px] font-medium text-[var(--label-secondary)]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
+                Processing…
+              </div>
+            )}
           </div>
-        )}
 
-        {!brand ? (
-          <div className="moody-card rounded-2xl p-10 text-center text-sm text-slate-300">
-            Loading Moody Teleprompter brand &amp; @mjarosz.img taste intelligence...
-          </div>
-        ) : (
-          <>
-            {stage === "brand" && (
-              <BrandTastePanel
-                brand={brand}
-                loading={loading}
-                onUpdateBrand={async (payload) => {
-                  const updated = await studioApi.updateBrand(payload);
-                  setBrand(updated);
-                }}
-                onResetBrand={async () => {
-                  const reset = await studioApi.resetBrand();
-                  setBrand(reset);
-                }}
-                onStartPlanning={handleStartPlanning}
-              />
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
+            {error && (
+              <div
+                role="alert"
+                className="mb-6 rounded-xl border border-[var(--red)]/30 bg-[var(--red-soft)] px-4 py-3 text-[13px] text-[var(--red-text)]"
+              >
+                <strong>Unable to complete request:</strong> {error}
+              </div>
             )}
 
-            {stage === "plan" && plan && (
-              <PlanningWorkspace
-                plan={plan}
-                messages={planMessages}
-                loading={loading}
-                onSendMessage={handlePlanMessage}
-                onDecision={handlePlanDecision}
-              />
-            )}
+            {!brand ? (
+              <div className="apple-surface rounded-2xl p-12 text-center text-[14px] text-[var(--label-secondary)]">
+                Loading Moody Teleprompter workspace…
+              </div>
+            ) : (
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={stage}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.28 }}
+                >
+                  {stage === "brand" && (
+                    <BrandTastePanel
+                      brand={brand}
+                      loading={loading}
+                      onUpdateBrand={async (payload) => {
+                        const updated = await studioApi.updateBrand(payload);
+                        setBrand(updated);
+                      }}
+                      onResetBrand={async () => {
+                        const reset = await studioApi.resetBrand();
+                        setBrand(reset);
+                      }}
+                      onStartPlanning={handleStartPlanning}
+                    />
+                  )}
 
-            {stage === "research" && research && (
-              <ResearchPanel
-                research={research}
-                loading={loading}
-                onRerunResearch={handleRerunResearch}
-                onBuildStoryboard={handleBuildStoryboard}
-              />
-            )}
+                  {stage === "plan" && plan && (
+                    <PlanningWorkspace
+                      plan={plan}
+                      messages={planMessages}
+                      loading={loading}
+                      onSendMessage={handlePlanMessage}
+                      onDecision={handlePlanDecision}
+                    />
+                  )}
 
-            {stage === "storyboard" && storyboard && (
-              <StoryboardWorkspace
-                storyboard={storyboard}
-                loading={loading}
-                onDecision={handleStoryboardDecision}
-              />
-            )}
+                  {stage === "research" && research && (
+                    <ResearchPanel
+                      research={research}
+                      loading={loading}
+                      onRerunResearch={handleRerunResearch}
+                      onBuildStoryboard={handleBuildStoryboard}
+                    />
+                  )}
 
-            {stage === "studio" && clipPlan && (
-              <VideoApprovalStudio
-                clipPlan={clipPlan}
-                videoResult={videoResult}
-                loading={loading}
-                onUpdateClipPlan={setClipPlan}
-                onCreateVideo={handleCreateVideo}
-                onApproveVideo={handleApproveVideo}
-                onBackToStoryboard={() => setStage("storyboard")}
-              />
+                  {stage === "storyboard" && storyboard && (
+                    <StoryboardWorkspace
+                      storyboard={storyboard}
+                      loading={loading}
+                      onDecision={handleStoryboardDecision}
+                    />
+                  )}
+
+                  {stage === "studio" && clipPlan && (
+                    <VideoApprovalStudio
+                      clipPlan={clipPlan}
+                      videoResult={videoResult}
+                      loading={loading}
+                      onUpdateClipPlan={setClipPlan}
+                      onCreateVideo={handleCreateVideo}
+                      onApproveVideo={handleApproveVideo}
+                      onBackToStoryboard={() => setStage("storyboard")}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
             )}
-          </>
-        )}
-      </main>
-    </div>
+          </main>
+        </div>
+      </div>
+    </MotionConfig>
   );
 }
