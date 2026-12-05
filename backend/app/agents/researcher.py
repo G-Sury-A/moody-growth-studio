@@ -352,7 +352,7 @@ async def run_research_panel(brand: BrandProfile, req: ResearchRunRequest) -> Re
             focus_keywords=[t.keyword for t in trends_list[:5]],
             summary=(
                 f"Evaluated {len(trends_list)} search terms via {trends_mode}. "
-                f"Top rising terms: {', '.join(t.keyword for t in trends_list if t.momentum in {'breakout', 'rising'})[:3]}."
+                f"Top rising terms: {', '.join([t.keyword for t in trends_list if t.momentum in {'breakout', 'rising'}][:3])}."
             ),
             recommended_hooks=[f"Include '{t.keyword}' in opening caption line" for t in trends_list if t.momentum in {"breakout", "rising"}][:2],
             avoid_patterns=[f"Avoid declining term '{t.keyword}'" for t in trends_list if t.momentum == "declining"][:2] or ["Avoid generic 'free teleprompter' spam"],
