@@ -390,31 +390,83 @@ export const staticFallback = {
 
     const minMatch = lower.match(/(\d+)[\s-]*(?:min|minute|minutes)\b/);
     const secMatch = lower.match(/(\d+)[\s-]*(?:s|sec|secs|second|seconds)\b/);
+    const bareDurMatch = lower.match(/\b(?:duration|length|to)\s*(?:is|to|at|=)?\s*(\d+)\b/);
     if (minMatch) {
       updated.target_duration_seconds = Math.max(3, Math.min(120, Number(minMatch[1]) * 60));
       changes.push(`set duration to **${updated.target_duration_seconds}s**`);
     } else if (secMatch) {
       updated.target_duration_seconds = Math.max(3, Math.min(120, Number(secMatch[1])));
       changes.push(`set duration to **${updated.target_duration_seconds}s**`);
+    } else if (bareDurMatch) {
+      updated.target_duration_seconds = Math.max(3, Math.min(120, Number(bareDurMatch[1])));
+      changes.push(`set duration to **${updated.target_duration_seconds}s**`);
     }
 
+    if (lower.includes("1:1") || lower.includes("square")) {
+      updated.aspect_ratio = "1:1";
+      changes.push("changed aspect ratio to **1:1**");
+    } else if (lower.includes("16:9") || lower.includes("landscape") || lower.includes("youtube")) {
+      updated.aspect_ratio = "16:9";
+      changes.push("changed aspect ratio to **16:9**");
+    } else if (lower.includes("9:16") || lower.includes("vertical") || lower.includes("reel") || lower.includes("tiktok")) {
+      updated.aspect_ratio = "9:16";
+      changes.push("changed aspect ratio to **9:16**");
+    }
+
+    const customCta = updated.cta_keyword !== "Moody" && updated.cta_keyword !== "App";
+    const wasIphone = updated.product_focus.toLowerCase().includes("iphone");
     if (lower.includes("iphone") || lower.includes("ios")) {
       updated.product_focus = "Moody – Teleprompter for iPhone";
-      updated.cta_keyword = "App";
-      updated.dm_funnel_copy = 'Comment "App" to get the link -> Auto-DM: "Thanks! Please see DMs."';
+      if (!wasIphone && !customCta && !lower.includes("cta") && !lower.includes("keyword")) {
+        updated.cta_keyword = "App";
+      }
+      updated.dm_funnel_copy = `Comment "${updated.cta_keyword}" to get the link -> Auto-DM: "Thanks! Please see DMs."`;
       updated.visual_direction =
         "Warm amber studio desk lamp + physical iPhone on round stand showing Dynamic Island script & face UI.";
-      changes.push('switched to **Moody for iPhone** (`Comment "App"`)');
+      changes.push(`switched to **Moody for iPhone** (\`Comment "${updated.cta_keyword}"\`)`);
+    } else if (lower.includes("macbook") || lower.includes("mac notch")) {
+      updated.product_focus = "Moody – Teleprompter for Mac (Notch)";
+      if (wasIphone && !customCta && !lower.includes("cta") && !lower.includes("keyword")) {
+        updated.cta_keyword = "Moody";
+      }
+      updated.dm_funnel_copy = `Comment "${updated.cta_keyword}" to get the link -> Auto-DM: "Thanks! Please see DMs."`;
+      updated.visual_direction =
+        "External close-up of MacBook notch over deep blue/indigo blueprint grid (#060913 -> #2F5BFF), monospaced white script scrolling on Frame 1.";
+      changes.push(`switched to **Moody for Mac** (\`Comment "${updated.cta_keyword}"\`)`);
     } else if (lower.includes("cue") || lower.includes("remote")) {
       updated.product_focus = "Moody Remote Control & Cue";
-      updated.cta_keyword = "Moody";
+      if (!customCta) updated.cta_keyword = "Moody";
       changes.push("highlighted **Moody Cue & Remote Control**");
+    }
+
+    const ctaMatch = userMessage.match(/\b(?:cta|keyword|trigger|comment)\b[^"'\n]{0,20}(?:to|word|=|:)\s*["']?([A-Za-z0-9_-]{2,20})["']?/i);
+    if (ctaMatch && ctaMatch[1]) {
+      const kw = ctaMatch[1].trim();
+      updated.cta_keyword = kw;
+      updated.dm_funnel_copy = `Comment "${kw}" to get the link -> Auto-DM: "Thanks! Please see DMs."`;
+      changes.push(`updated DM keyword to **Comment "${kw}"**`);
+    }
+
+    const audMatch = userMessage.match(/\b(?:target|audience|for)\s+([^.,!\n]{3,80})/i);
+    if (audMatch && !["mac", "iphone", "ios", "youtube", "moody", "reels"].includes(audMatch[1].trim().toLowerCase())) {
+      updated.target_audience_segment = audMatch[1].trim();
+      changes.push(`narrowed audience to **${updated.target_audience_segment}**`);
+    }
+
+    const hookMatch = userMessage.match(/\bhook\b[^"':\n]{0,20}(?:to|:)\s*["']?([^\n"']{6,140})["']?/i);
+    if (hookMatch) {
+      updated.hook_pillar = hookMatch[1].trim();
+      changes.push(`updated Frame-1 hook to **${updated.hook_pillar}**`);
     }
 
     if (lower.includes("synth") || lower.includes("music")) {
       updated.audio_direction =
         "Ambient electronic synth bed (Hotel Pools / Airmow style) + monospaced on-screen beats.";
       changes.push("updated audio to **ambient synth**");
+    } else if (lower.includes("voiceover") || lower.includes("voice")) {
+      updated.audio_direction =
+        "Real-time calm voiceover proving voice-activated pause/scroll, backed by subtle ambient synth.";
+      changes.push("switched audio to **calm real-time voiceover**");
     }
 
     if (changes.length === 0) {
@@ -427,7 +479,7 @@ export const staticFallback = {
     updated.status = "revising";
     return {
       plan: updated,
-      reply: `Updated plan: ${changes.join(", ")}. Current spec: **${updated.target_duration_seconds}s** for **${updated.product_focus}**.`,
+      reply: `Updated plan: ${changes.join(", ")}. Current spec: **${updated.target_duration_seconds}s** (${updated.aspect_ratio}) for **${updated.product_focus}**.`,
       mode: "browser_demo",
     };
   },
@@ -445,26 +497,48 @@ export const staticFallback = {
       };
     }
     if (decision === "disapprove") {
-      const fresh = this.startPlan({ override_duration_seconds: plan.target_duration_seconds });
+      const fresh = this.startPlan({
+        override_duration_seconds: plan.target_duration_seconds,
+        override_product: plan.product_focus,
+      });
+      const pillars = DEFAULT_BRAND_PROFILE.taste.hook_pillars;
+      const altPillar = pillars.find((p) => p !== plan.hook_pillar) || pillars[1];
+      fresh.plan.hook_pillar = altPillar;
+      fresh.plan.aspect_ratio = plan.aspect_ratio;
+      fresh.plan.status = "disapproved";
+      if (feedback) fresh.plan.revision_notes = [feedback];
       return {
-        plan: { ...fresh.plan, status: "disapproved" },
-        reply: "Reset plan to a fresh taste-seeded draft.",
+        plan: fresh.plan,
+        reply: `Reset draft with a fresh hook angle: **${altPillar}**.`,
         mode: "reset",
       };
     }
-    return this.sendPlanMessage(plan, feedback || "Sharpen the Frame-1 hook.");
+    const res = this.sendPlanMessage(plan, feedback || "Sharpen the Frame-1 hook.");
+    if (feedback && !res.plan.revision_notes.includes(feedback)) {
+      res.plan.revision_notes.push(feedback);
+    }
+    return res;
   },
 
   runResearch(plan: ContentPlan, customKeywords: string[] = []): ResearchBundle {
     const isIphone = plan.product_focus.toLowerCase().includes("iphone");
+    const cleanCustom = customKeywords.map((k) => k.trim()).filter(Boolean);
     const seeds = Array.from(
       new Set([
-        ...customKeywords,
+        ...cleanCustom,
         ...(isIphone
           ? ["teleprompter app iphone", "batch record reels", "voice activated teleprompter", "eye contact camera"]
           : ["macbook teleprompter", "invisible teleprompter", "zoom eye contact", "notch app mac"]),
       ])
-    ).slice(0, 6);
+    ).slice(0, 8);
+
+    const customTrends = cleanCustom.map((kw, i) => ({
+      keyword: kw,
+      trend_score: Math.max(72, 93 - i * 4),
+      momentum: i === 0 ? ("breakout" as const) : ("rising" as const),
+      source: "User Seed + Trends Intelligence",
+      recommended_placement: "hook" as const,
+    }));
 
     return {
       id: `res-${uid()}`,
@@ -524,6 +598,7 @@ export const staticFallback = {
         },
       ],
       google_trends: [
+        ...customTrends,
         {
           keyword: isIphone ? "teleprompter app iphone" : "teleprompter for mac",
           trend_score: 88,
@@ -565,13 +640,13 @@ export const staticFallback = {
           speaker: "Hook & Keyword Miner",
           role: "Taste & Retention Analyst",
           stance: "Propose Frame-1 Hardware Hook",
-          point: "Open immediately on the MacBook notch or iPhone studio stand—zero talking-head intro.",
+          point: `Open immediately on hardware in Frame 1 tailored to ${plan.target_audience_segment}.`,
         },
         {
           speaker: "Google Trends Agent",
           role: "Search & Caption Optimizer",
           stance: "Inject Rising Terms",
-          point: "Pack 'teleprompter for mac', 'invisible teleprompter screen share', and 'eye contact camera trick' into caption.",
+          point: `Pack ${cleanCustom.length > 0 ? `'${cleanCustom[0]}' and ` : ""}'${isIphone ? "teleprompter app iphone" : "teleprompter for mac"}' into caption.`,
         },
         {
           speaker: "Competitor Scout",
@@ -586,19 +661,25 @@ export const staticFallback = {
           point: `Close with Comment "${plan.cta_keyword}" to drive 10x–40x comment velocity into auto-DMs.`,
         },
       ],
-      panel_consensus_angle: `Open Frame 1 on a tight external hardware shot, prove voice-activated pacing & screen-share invisibility within ${plan.target_duration_seconds}s, weave rising Trends keywords into caption, and end with Comment "${plan.cta_keyword}".`,
+      panel_consensus_angle: `Open Frame 1 on a tight external hardware shot for ${plan.target_audience_segment}, prove voice-activated pacing & screen-share invisibility within ${plan.target_duration_seconds}s, weave ${seeds.slice(0, 3).join(", ")} into caption, and end with Comment "${plan.cta_keyword}".`,
       selected_hooks: [
+        ...(cleanCustom.length > 0
+          ? [`The ${cleanCustom[0]} secret right inside your camera lens.`]
+          : []),
         isIphone
           ? "How do you record 10 videos in an hour?"
           : "Why did nobody tell me you can put an invisible teleprompter right in your Mac's notch?",
         "You're the expert. The camera just keeps making you forget it.",
       ],
-      caption_keywords: [
-        isIphone ? "teleprompter app iphone" : "teleprompter for mac",
-        "invisible teleprompter screen share",
-        "eye contact camera trick",
-        "voice activated teleprompter",
-      ],
+      caption_keywords: Array.from(
+        new Set([
+          ...cleanCustom,
+          isIphone ? "teleprompter app iphone" : "teleprompter for mac",
+          "invisible teleprompter screen share",
+          "eye contact camera trick",
+          "voice activated teleprompter",
+        ])
+      ).slice(0, 6),
       excluded_keywords: ["cue card script reader", "free teleprompter software"],
     };
   },
@@ -690,10 +771,37 @@ export const staticFallback = {
     if (decision === "approve") {
       return { storyboard: { ...storyboard, status: "approved" }, mode: "approved" };
     }
-    const next = this.generateStoryboard(plan, research).storyboard;
-    if (feedback) {
-      next.scenes[0].visual_description += ` [Revised: ${feedback}]`;
+    const next: Storyboard = structuredClone(storyboard);
+    const fb = (feedback || "").trim();
+    const lower = fb.toLowerCase();
+
+    if (decision === "disapprove" && !fb) {
+      const hooks = research.selected_hooks.length > 0 ? research.selected_hooks : [storyboard.hook_text];
+      const nextIdx = (next.revision_count + 1) % hooks.length;
+      next.hook_text = hooks[nextIdx];
+      next.scenes[0].on_screen_text = next.hook_text;
+      next.scenes[0].label = `Fresh Hook Angle v${next.revision_count + 2}`;
+    } else if (fb) {
+      const clipMatch = lower.match(/\b(?:clip|scene)\s*(\d+)\b/);
+      let targetIdx = 0;
+      if (clipMatch) {
+        targetIdx = Math.max(0, Math.min(next.scenes.length - 1, Number(clipMatch[1]) - 1));
+      } else if (lower.includes("last") || lower.includes("cta") || lower.includes("ending")) {
+        targetIdx = next.scenes.length - 1;
+      }
+
+      if (lower.includes("caption") || lower.includes("hashtag")) {
+        next.caption_draft = `${next.caption_draft}\n\nNote applied: ${fb}`;
+      } else if (lower.includes("hook") && targetIdx === 0) {
+        next.hook_text = fb.replace(/^change hook to\s*/i, "").replace(/^["']|["']$/g, "");
+        next.scenes[0].on_screen_text = next.hook_text;
+      } else {
+        const sc = next.scenes[targetIdx];
+        sc.visual_description = `${sc.visual_description} — Creative update: ${fb}`;
+        sc.ui_overlay_cue = `${sc.ui_overlay_cue} (${fb.slice(0, 48)})`;
+      }
     }
+
     next.status = decision === "revise" ? "revising" : "disapproved";
     next.revision_count = storyboard.revision_count + 1;
     return { storyboard: next, mode: "browser_demo" };
