@@ -267,13 +267,24 @@ def _render_moody_clip_ffmpeg(
 
     # Glow halo
     cx, cy = w // 2, int(h * 0.48)
+    prompt_lower = (alloc.model_prompt or "").lower()
+    use_amber = any(k in prompt_lower for k in ("amber", "warm", "sunset", "gold", "orange"))
+    use_green_text = any(k in prompt_lower for k in ("green", "emerald", "terminal", "matrix", "neon"))
+    use_minimal = any(k in prompt_lower for k in ("minimal", "clean", "studio", "high-contrast", "monochrome"))
+
     for rad in range(280, 20, -18):
         alpha_factor = (280 - rad) / 280.0
-        if is_iphone:
+        if use_amber or is_iphone:
             col = (
-                min(255, int(12 + alpha_factor * 90)),
-                min(255, int(14 + alpha_factor * 45)),
-                min(255, int(26 + alpha_factor * 15)),
+                min(255, int(14 + alpha_factor * 115)),
+                min(255, int(16 + alpha_factor * 58)),
+                min(255, int(22 + alpha_factor * 18)),
+            )
+        elif use_minimal:
+            col = (
+                min(255, int(18 + alpha_factor * 52)),
+                min(255, int(20 + alpha_factor * 56)),
+                min(255, int(28 + alpha_factor * 68)),
             )
         else:
             col = (
@@ -318,10 +329,13 @@ def _render_moody_clip_ffmpeg(
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert proc.stdin is not None
 
+    custom_prompt_note = (alloc.model_prompt or "").strip()
+    prompt_excerpt = custom_prompt_note[:68] + ("..." if len(custom_prompt_note) > 68 else "")
     script_text = (
         scene.voiceover_line
         + "  •  Voice-activated scroll follows your pace seamlessly and hides during screen sharing."
     )
+    script_fill = (52, 211, 153) if use_green_text else ((251, 191, 36) if use_amber else (226, 232, 240))
 
     try:
         for f_idx in range(total_frames):
@@ -351,7 +365,8 @@ def _render_moody_clip_ffmpeg(
                 # Moody notch overlay bar right below notch
                 prompter_box = [w // 2 - int(mw * 0.38), my0 + nh + 4, w // 2 + int(mw * 0.38), my0 + nh + 124]
 
-            d.rounded_rectangle(prompter_box, radius=14, fill=(6, 9, 19), outline=(47, 91, 255), width=2)
+            prompter_outline = (52, 211, 153) if use_green_text else ((245, 158, 11) if use_amber else (47, 91, 255))
+            d.rounded_rectangle(prompter_box, radius=14, fill=(6, 9, 19), outline=prompter_outline, width=2)
 
             # Scrolling monospaced script inside prompter
             box_w = prompter_box[2] - prompter_box[0] - 24
@@ -360,7 +375,7 @@ def _render_moody_clip_ffmpeg(
             for li, line in enumerate(wrapped_script[:4]):
                 ly = prompter_box[1] + 14 + li * 28 - (scroll_offset % 28)
                 if prompter_box[1] + 4 <= ly <= prompter_box[3] - 24:
-                    alpha_col = (248, 250, 252) if li == 1 else (165, 185, 225)
+                    alpha_col = script_fill if li == 1 else (165, 185, 225)
                     d.text((prompter_box[0] + 14, ly), line, font=font_script, fill=alpha_col)
 
             # Animated voice beam bar
@@ -369,7 +384,7 @@ def _render_moody_clip_ffmpeg(
             d.rounded_rectangle(
                 [prompter_box[0] + 14, beam_y, prompter_box[0] + 14 + beam_w, beam_y + 4],
                 radius=2,
-                fill=(47, 91, 255),
+                fill=prompter_outline,
             )
 
             # Top badge showing engine + scene label
@@ -388,7 +403,11 @@ def _render_moody_clip_ffmpeg(
                 d.text(((w - tw) // 2, pill_y), line, font=font_hook, fill=(6, 9, 19))
                 pill_y += th + 28
 
-            # Bottom UI cue footer
+            # Bottom UI cue footer & prompt echo
+            if prompt_excerpt:
+                pf = prompt_excerpt
+                pfb = d.textbbox((0, 0), pf, font=font_small)
+                d.text(((w - (pfb[2] - pfb[0])) // 2, h - 102), pf, font=font_small, fill=script_fill)
             footer = f"moodyteleprompter.com  •  {scene.start_sec:.0f}s–{scene.end_sec:.0f}s"
             fb = d.textbbox((0, 0), footer, font=font_small)
             d.text(((w - (fb[2] - fb[0])) // 2, h - 72), footer, font=font_small, fill=(148, 163, 184))
