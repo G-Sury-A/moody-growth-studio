@@ -1,24 +1,135 @@
 @import "tailwindcss";
 
 :root {
-  --bg-void: #060913;
-  --bg-surface: #0b1226;
-  --accent-blue: #2f5bff;
-  --accent-amber: #f59e0b;
+  color-scheme: light dark;
+  --bg-canvas: #f5f5f7;
+  --bg-grouped: #ffffff;
+  --bg-grouped-secondary: #f2f2f7;
+  --bg-fill: rgba(120, 120, 128, 0.12);
+  --bg-fill-hover: rgba(120, 120, 128, 0.18);
+  --label-primary: #1d1d1f;
+  --label-secondary: #6e6e73;
+  --label-tertiary: #8e8e93;
+  --separator: rgba(60, 60, 67, 0.14);
+  --accent: #007aff;
+  --accent-hover: #0066d6;
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --green: #28cd41;
+  --green-text: #1b8a2e;
+  --green-soft: rgba(40, 205, 65, 0.12);
+  --orange: #ff9500;
+  --orange-text: #c26a00;
+  --orange-soft: rgba(255, 149, 0, 0.12);
+  --red: #ff3b30;
+  --red-text: #c8231a;
+  --red-soft: rgba(255, 59, 48, 0.12);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-canvas: #0b0b0d;
+    --bg-grouped: #1c1c1e;
+    --bg-grouped-secondary: #2c2c2e;
+    --bg-fill: rgba(120, 120, 128, 0.24);
+    --bg-fill-hover: rgba(120, 120, 128, 0.34);
+    --label-primary: #f5f5f7;
+    --label-secondary: #a1a1a6;
+    --label-tertiary: #6e6e73;
+    --separator: rgba(255, 255, 255, 0.11);
+    --accent: #0a84ff;
+    --accent-hover: #2d96ff;
+    --accent-soft: rgba(10, 132, 255, 0.18);
+    --green: #30d158;
+    --green-text: #5ae27c;
+    --green-soft: rgba(48, 209, 88, 0.16);
+    --orange: #ff9f0a;
+    --orange-text: #ffb340;
+    --orange-soft: rgba(255, 159, 10, 0.16);
+    --red: #ff453a;
+    --red-text: #ff6961;
+    --red-soft: rgba(255, 69, 58, 0.16);
+    --glass-bg: rgba(28, 28, 30, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 32px rgba(0, 0, 0, 0.26);
+  }
 }
 
 body {
-  background-color: #060913;
-  color: #f8fafc;
-  background-image:
-    radial-gradient(circle at 50% -10%, rgba(47, 91, 255, 0.22), transparent 55%),
-    linear-gradient(to right, rgba(96, 165, 250, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(96, 165, 250, 0.05) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+  background-color: var(--bg-canvas);
+  color: var(--label-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
-.moody-card {
-  background: rgba(11, 18, 38, 0.88);
-  border: 1px solid rgba(96, 165, 250, 0.16);
-  box-shadow: 0 12px 36px rgba(2, 4, 12, 0.45);
+.apple-display {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    system-ui, sans-serif;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  font-optical-sizing: auto;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Content Layer: opaque elevated surface, zero glass per Liquid Glass HIG */
+.apple-surface {
+  background-color: var(--bg-grouped);
+  border: 1px solid var(--separator);
+  box-shadow: var(--card-shadow);
+}
+
+.apple-surface-subtle {
+  background-color: var(--bg-grouped-secondary);
+  border: 1px solid var(--separator);
+}
+
+/* Functional Layer ONLY: Liquid Glass translucent chrome */
+.liquid-chrome {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border-color: var(--separator);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-chrome {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --separator: rgba(60, 60, 67, 0.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --separator: rgba(255, 255, 255, 0.32);
+    }
+  }
+}
+
+/* Zero-latency tactile press feedback per Apple Designing Fluid Interfaces */
+.apple-press {
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease, opacity 150ms ease;
+}
+.apple-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-press:active:not(:disabled) {
+    transform: none;
+  }
 }
