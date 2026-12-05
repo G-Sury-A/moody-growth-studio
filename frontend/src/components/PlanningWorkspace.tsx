@@ -22,6 +22,34 @@ const QUICK_SUGGESTIONS = [
   "Use ambient synth music instead of voiceover",
 ];
 
+function FormattedMessage({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return (
+    <span className="whitespace-pre-wrap">
+      {parts.map((part, i) => {
+        if (part.startsWith("**") && part.endsWith("**")) {
+          return (
+            <strong key={i} className="font-semibold">
+              {part.slice(2, -2)}
+            </strong>
+          );
+        }
+        if (part.startsWith("`") && part.endsWith("`")) {
+          return (
+            <code
+              key={i}
+              className="rounded bg-black/10 px-1 py-0.5 font-mono text-[12px] dark:bg-white/10"
+            >
+              {part.slice(1, -1)}
+            </code>
+          );
+        }
+        return <React.Fragment key={i}>{part}</React.Fragment>;
+      })}
+    </span>
+  );
+}
+
 export default function PlanningWorkspace({
   plan,
   messages,
@@ -71,7 +99,7 @@ export default function PlanningWorkspace({
                       : "rounded-bl-sm bg-[var(--bg-grouped-secondary)] text-[var(--label-primary)]"
                   }`}
                 >
-                  <div className="whitespace-pre-wrap">{m.content}</div>
+                  <FormattedMessage text={m.content} />
                 </div>
               </div>
             );
