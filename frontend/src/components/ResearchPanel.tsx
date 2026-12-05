@@ -51,7 +51,7 @@ export default function ResearchPanel({
               </span>
             </div>
             <p className="text-[15px] font-medium leading-relaxed text-[var(--label-primary)]">
-              {research.panel_consensus_angle}
+              {research.panel_consensus_angle.replaceAll("`", "")}
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {research.caption_keywords.map((kw) => (
@@ -122,8 +122,8 @@ export default function ResearchPanel({
                 type="text"
                 value={kwInput}
                 onChange={(e) => setKwInput(e.target.value)}
-                placeholder="Add keywords (comma-separated)…"
-                className="w-56 rounded-[10px] border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] py-1.5 pl-8 pr-3 text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:border-[var(--accent)] focus:outline-none"
+                placeholder="Add seed keywords…"
+                className="w-52 rounded-[10px] border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] py-1.5 pl-8 pr-3 text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <button
