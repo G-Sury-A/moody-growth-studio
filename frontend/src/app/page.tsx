@@ -224,14 +224,18 @@ export default function MoodyGrowthStudioPage() {
                     <BrandTastePanel
                       brand={brand}
                       loading={loading}
-                      onUpdateBrand={async (payload) => {
-                        const updated = await studioApi.updateBrand(payload);
-                        setBrand(updated);
-                      }}
-                      onResetBrand={async () => {
-                        const reset = await studioApi.resetBrand();
-                        setBrand(reset);
-                      }}
+                      onUpdateBrand={(payload) =>
+                        runSafe(async () => {
+                          const updated = await studioApi.updateBrand(payload);
+                          setBrand(updated);
+                        })
+                      }
+                      onResetBrand={() =>
+                        runSafe(async () => {
+                          const reset = await studioApi.resetBrand();
+                          setBrand(reset);
+                        })
+                      }
                       onStartPlanning={handleStartPlanning}
                     />
                   )}
@@ -242,6 +246,7 @@ export default function MoodyGrowthStudioPage() {
                       messages={planMessages}
                       loading={loading}
                       onSendMessage={handlePlanMessage}
+                      onUpdatePlan={setPlan}
                       onDecision={handlePlanDecision}
                     />
                   )}
@@ -259,6 +264,7 @@ export default function MoodyGrowthStudioPage() {
                     <StoryboardWorkspace
                       storyboard={storyboard}
                       loading={loading}
+                      onUpdateStoryboard={setStoryboard}
                       onDecision={handleStoryboardDecision}
                     />
                   )}
@@ -271,6 +277,21 @@ export default function MoodyGrowthStudioPage() {
                       onUpdateClipPlan={setClipPlan}
                       onCreateVideo={handleCreateVideo}
                       onApproveVideo={handleApproveVideo}
+                      onRequestStoryboardRevision={(note) =>
+                        runSafe(async () => {
+                          if (!plan || !research || !storyboard) return;
+                          const res = await studioApi.reviseStoryboard(
+                            plan,
+                            research,
+                            storyboard,
+                            "revise",
+                            note
+                          );
+                          setStoryboard(res.storyboard);
+                          setVideoResult(null);
+                          setStage("storyboard");
+                        })
+                      }
                       onBackToStoryboard={() => setStage("storyboard")}
                     />
                   )}
