@@ -26,6 +26,7 @@ interface VideoApprovalStudioProps {
     decision: "approve" | "request_changes",
     note?: string
   ) => Promise<void>;
+  onRequestStoryboardRevision?: (note: string) => Promise<void>;
   onBackToStoryboard: () => void;
 }
 
@@ -36,10 +37,12 @@ export default function VideoApprovalStudio({
   onUpdateClipPlan,
   onCreateVideo,
   onApproveVideo,
+  onRequestStoryboardRevision,
   onBackToStoryboard,
 }: VideoApprovalStudioProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [approvalNote, setApprovalNote] = useState("");
+  const [lastRequestedNote, setLastRequestedNote] = useState("");
   const [showPanelNotes, setShowPanelNotes] = useState(false);
 
   const copyText = (key: string, val: string) => {
@@ -409,10 +412,13 @@ export default function VideoApprovalStudio({
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() =>
-                      onApproveVideo("request_changes", approvalNote || undefined)
-                    }
-                    className="apple-press inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--bg-fill)] px-4 py-2 text-[13px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-fill-hover)]"
+                    onClick={async () => {
+                      const note = approvalNote.trim();
+                      setLastRequestedNote(note);
+                      setApprovalNote("");
+                      await onApproveVideo("request_changes", note || undefined);
+                    }}
+                    className="apple-press inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--bg-fill)] px-4 py-2 text-[13px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-fill-hover)] disabled:opacity-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Request Changes
@@ -420,17 +426,47 @@ export default function VideoApprovalStudio({
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => onApproveVideo("approve", approvalNote || undefined)}
-                    className="apple-press inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                    onClick={async () => {
+                      const note = approvalNote.trim() || undefined;
+                      setLastRequestedNote("");
+                      setApprovalNote("");
+                      await onApproveVideo("approve", note);
+                    }}
+                    className="apple-press inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
                   >
                     <Check className="h-4 w-4" />
                     Approve Launch Kit
                   </button>
                 </div>
                 {videoResult.approval_note && (
-                  <p className="text-[12px] font-medium text-[var(--green-text)]">
-                    {videoResult.approval_note}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <p
+                      className={`text-[12px] font-medium ${
+                        videoResult.approval_status === "changes_requested"
+                          ? "text-[var(--orange-text)]"
+                          : "text-[var(--green-text)]"
+                      }`}
+                    >
+                      {videoResult.approval_note}
+                    </p>
+                    {videoResult.approval_status === "changes_requested" &&
+                      onRequestStoryboardRevision && (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() =>
+                            onRequestStoryboardRevision(
+                              lastRequestedNote ||
+                                videoResult.approval_note ||
+                                "Tighten visual pacing and hook clarity"
+                            )
+                          }
+                          className="apple-press rounded-lg bg-[var(--bg-fill)] px-3 py-1 text-[12px] font-medium text-[var(--accent)] hover:bg-[var(--bg-fill-hover)] disabled:opacity-50"
+                        >
+                          Revise Storyboard with Note →
+                        </button>
+                      )}
+                  </div>
                 )}
               </div>
             </div>
