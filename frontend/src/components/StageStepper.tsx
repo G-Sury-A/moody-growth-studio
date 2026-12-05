@@ -1,8 +1,15 @@
 "use client";
 
 import React from "react";
-import { Check, Clapperboard, Compass, Cpu, Film, Sparkles } from "lucide-react";
-import type { HealthInfo } from "@/lib/api";
+import {
+  Check,
+  Clapperboard,
+  Compass,
+  Film,
+  Search,
+  Sparkles,
+} from "lucide-react";
+import type { ContentPlan, HealthInfo } from "@/lib/api";
 
 export type StageId = "brand" | "plan" | "research" | "storyboard" | "studio";
 
@@ -11,14 +18,45 @@ interface StageStepperProps {
   unlockedStages: Record<StageId, boolean>;
   onSelectStage: (stage: StageId) => void;
   health: HealthInfo | null;
+  plan: ContentPlan | null;
 }
 
-const STAGES: { id: StageId; step: string; label: string; icon: React.ReactNode }[] = [
-  { id: "brand", step: "01", label: "Brand & Taste", icon: <Sparkles className="h-4 w-4" /> },
-  { id: "plan", step: "02", label: "Plan Agent", icon: <Compass className="h-4 w-4" /> },
-  { id: "research", step: "03", label: "Research & Trends", icon: <Cpu className="h-4 w-4" /> },
-  { id: "storyboard", step: "04", label: "Storyboard", icon: <Clapperboard className="h-4 w-4" /> },
-  { id: "studio", step: "05", label: "VO Studio & Approve", icon: <Film className="h-4 w-4" /> },
+export const STAGE_META: {
+  id: StageId;
+  label: string;
+  subtitle: string;
+  icon: React.ReactNode;
+}[] = [
+  {
+    id: "brand",
+    label: "Overview & Taste",
+    subtitle: "Product DNA, palette & @mjarosz.img performance benchmarks",
+    icon: <Sparkles className="h-4 w-4" />,
+  },
+  {
+    id: "plan",
+    label: "Content Plan",
+    subtitle: "Collaborate with the Planning Agent on duration, hook & funnel",
+    icon: <Compass className="h-4 w-4" />,
+  },
+  {
+    id: "research",
+    label: "Research & Trends",
+    subtitle: "Parallel creator scouts, Google Trends & agent panel debate",
+    icon: <Search className="h-4 w-4" />,
+  },
+  {
+    id: "storyboard",
+    label: "Storyboard",
+    subtitle: "Multi-clip beat sheet, captions & Comment-to-DM funnel",
+    icon: <Clapperboard className="h-4 w-4" />,
+  },
+  {
+    id: "studio",
+    label: "VO Studio",
+    subtitle: "Cost-optimized Veo/Omni routing, prompting & final approval",
+    icon: <Film className="h-4 w-4" />,
+  },
 ];
 
 export default function StageStepper({
@@ -26,79 +64,160 @@ export default function StageStepper({
   unlockedStages,
   onSelectStage,
   health,
+  plan,
 }: StageStepperProps) {
+  const activeIdx = STAGE_META.findIndex((s) => s.id === currentStage);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-blue-400/15 bg-[#060913]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/30 bg-[#2F5BFF]/20 font-mono text-lg font-bold text-white shadow-[0_0_24px_rgba(47,91,255,0.45)]">
-            M
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-semibold tracking-tight text-white">
-                Moody Growth Studio
-              </h1>
-              <span className="rounded-full border border-blue-400/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[11px] text-blue-300">
-                @mjarosz.img
-              </span>
+    <>
+      {/* Desktop macOS Translucent Sidebar (Functional Layer) */}
+      <aside className="liquid-chrome hidden w-64 shrink-0 flex-col justify-between border-r p-4 lg:sticky lg:top-0 lg:flex lg:h-screen">
+        <div className="space-y-6">
+          {/* App Identity */}
+          <div className="flex items-center gap-3 px-2 pt-1">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-b from-[#0A84FF] to-[#0055D4] text-sm font-semibold text-white shadow-sm">
+              M
             </div>
-            <p className="text-xs text-slate-400">
-              Multi-Agent Content, Google Trends &amp; Cost-Optimized VO Video Engine
-            </p>
+            <div className="min-w-0">
+              <div className="truncate text-[14px] font-semibold tracking-tight text-[var(--label-primary)]">
+                Moody Studio
+              </div>
+              <div className="truncate text-[12px] text-[var(--label-secondary)]">
+                @mjarosz.img
+              </div>
+            </div>
+          </div>
+
+          {/* Workflow Navigation */}
+          <nav aria-label="Workflow stages" className="space-y-1">
+            <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--label-tertiary)]">
+              Workflow
+            </div>
+            {STAGE_META.map((st, idx) => {
+              const isActive = currentStage === st.id;
+              const isUnlocked = unlockedStages[st.id];
+              const isDone = activeIdx > idx && isUnlocked;
+
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  disabled={!isUnlocked}
+                  onClick={() => isUnlocked && onSelectStage(st.id)}
+                  className={`apple-press flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                    isActive
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : isUnlocked
+                      ? "text-[var(--label-primary)] hover:bg-[var(--bg-fill)]"
+                      : "cursor-not-allowed text-[var(--label-tertiary)] opacity-55"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      className={
+                        isActive
+                          ? "text-[var(--accent)]"
+                          : "text-[var(--label-secondary)]"
+                      }
+                    >
+                      {st.icon}
+                    </span>
+                    <span>{st.label}</span>
+                  </span>
+                  {isDone && (
+                    <Check
+                      className="h-3.5 w-3.5 text-[var(--green-text)]"
+                      aria-label="Completed"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Active Campaign Context */}
+          {plan && (
+            <div className="apple-surface-subtle rounded-xl p-3 text-[12px]">
+              <div className="text-[11px] font-medium text-[var(--label-tertiary)]">
+                Active Campaign
+              </div>
+              <div className="mt-1 truncate font-medium text-[var(--label-primary)]">
+                {plan.product_focus.split("–")[0].trim()}
+              </div>
+              <div className="tabular mt-0.5 text-[var(--label-secondary)]">
+                {plan.target_duration_seconds}s · {plan.aspect_ratio} · DM &ldquo;
+                {plan.cta_keyword}&rdquo;
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Quiet Runtime Status */}
+        <div className="border-t border-[var(--separator)] pt-3 text-[12px]">
+          <div className="flex items-center gap-2 px-1">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor: health?.gemini_configured
+                  ? "var(--green)"
+                  : "var(--orange)",
+              }}
+            />
+            <span className="font-medium text-[var(--label-primary)]">
+              {health?.gemini_configured ? "Gemini + Veo Live" : "Studio Demo Mode"}
+            </span>
+          </div>
+          <p className="mt-1 px-1 text-[11px] text-[var(--label-secondary)]">
+            {health?.gemini_configured
+              ? "Live agents & Veo generation active."
+              : "FFmpeg stitcher active. Add GEMINI_API_KEY for live Veo."}
+          </p>
+        </div>
+      </aside>
+
+      {/* Mobile Compact Translucent Header (below lg) */}
+      <header className="liquid-chrome sticky top-0 z-30 border-b px-4 py-3 lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-[#0A84FF] to-[#0055D4] text-xs font-semibold text-white">
+              M
+            </div>
+            <div>
+              <div className="text-[14px] font-semibold text-[var(--label-primary)]">
+                Moody Studio
+              </div>
+              <div className="text-[11px] text-[var(--label-secondary)]">
+                {STAGE_META[activeIdx]?.label}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {STAGE_META.map((st) => {
+              const isActive = currentStage === st.id;
+              const isUnlocked = unlockedStages[st.id];
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  disabled={!isUnlocked}
+                  onClick={() => isUnlocked && onSelectStage(st.id)}
+                  title={st.label}
+                  className={`apple-press flex h-9 min-w-[36px] items-center justify-center rounded-lg px-2 text-xs font-medium ${
+                    isActive
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : isUnlocked
+                      ? "text-[var(--label-secondary)] hover:bg-[var(--bg-fill)]"
+                      : "opacity-35"
+                  }`}
+                >
+                  {st.icon}
+                </button>
+              );
+            })}
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {STAGES.map((st, idx) => {
-            const isActive = currentStage === st.id;
-            const isUnlocked = unlockedStages[st.id];
-            const isPast =
-              STAGES.findIndex((x) => x.id === currentStage) > idx && isUnlocked;
-
-            return (
-              <button
-                key={st.id}
-                type="button"
-                disabled={!isUnlocked}
-                onClick={() => isUnlocked && onSelectStage(st.id)}
-                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all ${
-                  isActive
-                    ? "border-[#2F5BFF] bg-[#2F5BFF]/20 text-white shadow-[0_0_18px_rgba(47,91,255,0.3)]"
-                    : isUnlocked
-                    ? "border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-blue-400/40 hover:text-white"
-                    : "cursor-not-allowed border-slate-800/60 bg-slate-950/40 text-slate-600"
-                }`}
-              >
-                {isPast ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                ) : (
-                  st.icon
-                )}
-                <span className="font-mono text-[10px] opacity-70">{st.step}</span>
-                <span>{st.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-2 text-[11px] font-mono">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
-              health?.gemini_configured
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-300"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                health?.gemini_configured ? "bg-emerald-400" : "bg-amber-400"
-              }`}
-            />
-            {health?.gemini_configured ? "LIVE GEMINI + VEO" : "DEMO STUDIO MODE"}
-          </span>
-        </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }
