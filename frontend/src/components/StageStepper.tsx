@@ -153,7 +153,7 @@ export default function StageStepper({
         </div>
 
         {/* Quiet Runtime Status */}
-        <div className="border-t border-[var(--separator)] pt-3 text-[12px]">
+        <div className="border-t border-[var(--separator)] pb-8 pt-3 text-[12px]">
           <div className="flex items-center gap-2 px-1">
             <span
               className="h-2 w-2 rounded-full"
