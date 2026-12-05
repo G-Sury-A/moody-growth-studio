@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  --bg-void: #060913;
+  --bg-surface: #0b1226;
+  --accent-blue: #2f5bff;
+  --accent-amber: #f59e0b;
+}
+
+body {
+  background-color: #060913;
+  color: #f8fafc;
+  background-image:
+    radial-gradient(circle at 50% -10%, rgba(47, 91, 255, 0.22), transparent 55%),
+    linear-gradient(to right, rgba(96, 165, 250, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+}
+
+.moody-card {
+  background: rgba(11, 18, 38, 0.88);
+  border: 1px solid rgba(96, 165, 250, 0.16);
+  box-shadow: 0 12px 36px rgba(2, 4, 12, 0.45);
+}
