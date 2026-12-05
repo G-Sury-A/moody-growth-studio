@@ -229,11 +229,11 @@ export default function VideoApprovalStudio({
             </div>
 
             <textarea
-              rows={2}
+              rows={3}
               value={alloc.model_prompt}
               onChange={(e) => handlePromptChange(alloc.scene_number, e.target.value)}
               aria-label={`Prompt for clip ${alloc.scene_number}`}
-              className="w-full rounded-xl border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3 py-2 font-mono text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="w-full rounded-xl border border-[var(--separator)] bg-[var(--bg-grouped-secondary)] px-3 py-2 font-mono text-[12px] leading-relaxed text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
         ))}
@@ -318,13 +318,17 @@ export default function VideoApprovalStudio({
                       href={c.clip_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="apple-press flex items-center justify-between rounded-xl bg-[var(--bg-grouped-secondary)] px-3 py-2 text-[12px] hover:bg-[var(--bg-fill-hover)]"
+                      className="apple-press flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-grouped-secondary)] px-3 py-2 text-[12px] hover:bg-[var(--bg-fill-hover)]"
                     >
-                      <span className="tabular font-medium text-[var(--label-primary)]">
+                      <span className="tabular whitespace-nowrap font-medium text-[var(--label-primary)]">
                         Clip {c.scene_number} ({c.duration_sec}s)
                       </span>
-                      <span className="text-[11px] text-[var(--label-secondary)]">
-                        {c.mode}
+                      <span className="truncate text-[11px] text-[var(--label-secondary)]">
+                        {c.mode === "programmatic_ui"
+                          ? "UI"
+                          : c.mode === "demo_synth"
+                          ? "Demo"
+                          : c.mode}
                       </span>
                     </a>
                   ))}
