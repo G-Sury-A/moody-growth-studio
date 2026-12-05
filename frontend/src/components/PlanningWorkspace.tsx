@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { ArrowUp, Check, RotateCcw } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowUp, Check, Pencil, RotateCcw } from "lucide-react";
 import type { ContentPlan, PlanChatMessage } from "@/lib/api";
 
 interface PlanningWorkspaceProps {
@@ -9,6 +9,7 @@ interface PlanningWorkspaceProps {
   messages: PlanChatMessage[];
   loading: boolean;
   onSendMessage: (text: string) => Promise<void>;
+  onUpdatePlan: (updated: ContentPlan) => void;
   onDecision: (
     decision: "approve" | "revise" | "disapprove",
     feedback?: string
@@ -55,10 +56,47 @@ export default function PlanningWorkspace({
   messages,
   loading,
   onSendMessage,
+  onUpdatePlan,
   onDecision,
 }: PlanningWorkspaceProps) {
   const [input, setInput] = useState("");
   const [revisionNote, setRevisionNote] = useState("");
+  const [editingSpec, setEditingSpec] = useState(false);
+  const [durDraft, setDurDraft] = useState(String(plan.target_duration_seconds));
+  const [ratioDraft, setRatioDraft] = useState<"9:16" | "16:9" | "1:1">(plan.aspect_ratio);
+  const [ctaDraft, setCtaDraft] = useState(plan.cta_keyword);
+  const [audDraft, setAudDraft] = useState(plan.target_audience_segment);
+  const [hookDraft, setHookDraft] = useState(plan.hook_pillar);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages.length]);
+
+  useEffect(() => {
+    setDurDraft(String(plan.target_duration_seconds));
+    setRatioDraft(plan.aspect_ratio);
+    setCtaDraft(plan.cta_keyword);
+    setAudDraft(plan.target_audience_segment);
+    setHookDraft(plan.hook_pillar);
+  }, [plan]);
+
+  const handleSaveSpec = () => {
+    const parsedDur = Math.max(3, Math.min(120, Number(durDraft) || plan.target_duration_seconds));
+    const cleanCta = ctaDraft.trim() || plan.cta_keyword;
+    onUpdatePlan({
+      ...plan,
+      target_duration_seconds: parsedDur,
+      title: `${parsedDur}s ${plan.product_focus.split("–")[0].trim()} Reel`,
+      aspect_ratio: ratioDraft,
+      cta_keyword: cleanCta,
+      dm_funnel_copy: `Comment "${cleanCta}" to get the link -> Auto-DM: "Thanks! Please see DMs."`,
+      target_audience_segment: audDraft.trim() || plan.target_audience_segment,
+      hook_pillar: hookDraft.trim() || plan.hook_pillar,
+      status: "revising",
+    });
+    setEditingSpec(false);
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,6 +142,7 @@ export default function PlanningWorkspace({
               </div>
             );
           })}
+          <div ref={threadEndRef} />
         </div>
 
         {/* Quiet Suggestion Chips */}
@@ -153,65 +192,165 @@ export default function PlanningWorkspace({
                 {plan.title}
               </h3>
             </div>
-            <span
-              className="rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize"
-              style={{
-                backgroundColor:
-                  plan.status === "approved"
-                    ? "var(--green-soft)"
-                    : plan.status === "disapproved"
-                    ? "var(--red-soft)"
-                    : "var(--orange-soft)",
-                color:
-                  plan.status === "approved"
-                    ? "var(--green-text)"
-                    : plan.status === "disapproved"
-                    ? "var(--red-text)"
-                    : "var(--orange-text)",
-              }}
-            >
-              {plan.status}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingSpec((v) => !v)}
+                className="apple-press inline-flex items-center gap-1 rounded-full bg-[var(--bg-fill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--label-secondary)] hover:bg-[var(--bg-fill-hover)] hover:text-[var(--label-primary)]"
+              >
+                <Pencil className="h-3 w-3" />
+                {editingSpec ? "Cancel" : "Edit Spec"}
+              </button>
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize"
+                style={{
+                  backgroundColor:
+                    plan.status === "approved"
+                      ? "var(--green-soft)"
+                      : plan.status === "disapproved"
+                      ? "var(--red-soft)"
+                      : "var(--orange-soft)",
+                  color:
+                    plan.status === "approved"
+                      ? "var(--green-text)"
+                      : plan.status === "disapproved"
+                      ? "var(--red-text)"
+                      : "var(--orange-text)",
+                }}
+              >
+                {plan.status}
+              </span>
+            </div>
           </div>
 
-          <dl className="divide-y divide-[var(--separator)] rounded-xl bg-[var(--bg-grouped-secondary)] px-4">
-            <div className="flex items-center justify-between py-2.5 text-[13px]">
-              <dt className="text-[var(--label-secondary)]">Duration</dt>
-              <dd className="tabular font-semibold text-[var(--label-primary)]">
-                {plan.target_duration_seconds}s ({plan.aspect_ratio})
-              </dd>
+          {editingSpec ? (
+            <div className="space-y-3 rounded-xl bg-[var(--bg-grouped-secondary)] p-3.5">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] text-[var(--label-secondary)]">
+                    Duration (s)
+                  </label>
+                  <input
+                    type="number"
+                    min={3}
+                    max={120}
+                    value={durDraft}
+                    onChange={(e) => setDurDraft(e.target.value)}
+                    className="w-full rounded-lg border border-[var(--separator)] bg-[var(--bg-grouped)] px-2.5 py-1.5 text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-[var(--label-secondary)]">
+                    Ratio
+                  </label>
+                  <select
+                    value={ratioDraft}
+                    onChange={(e) => setRatioDraft(e.target.value as "9:16" | "16:9" | "1:1")}
+                    className="w-full rounded-lg border border-[var(--separator)] bg-[var(--bg-grouped)] px-2 py-1.5 text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  >
+                    <option value="9:16">9:16</option>
+                    <option value="1:1">1:1</option>
+                    <option value="16:9">16:9</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-[var(--label-secondary)]">
+                    DM Keyword
+                  </label>
+                  <input
+                    type="text"
+                    value={ctaDraft}
+                    onChange={(e) => setCtaDraft(e.target.value)}
+                    className="w-full rounded-lg border border-[var(--separator)] bg-[var(--bg-grouped)] px-2.5 py-1.5 text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[var(--label-secondary)]">
+                  Target Audience
+                </label>
+                <input
+                  type="text"
+                  value={audDraft}
+                  onChange={(e) => setAudDraft(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--separator)] bg-[var(--bg-grouped)] px-2.5 py-1.5 text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[var(--label-secondary)]">
+                  Hook Angle
+                </label>
+                <textarea
+                  rows={2}
+                  value={hookDraft}
+                  onChange={(e) => setHookDraft(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--separator)] bg-[var(--bg-grouped)] px-2.5 py-1.5 text-[12px] text-[var(--label-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSaveSpec}
+                  className="apple-press rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  Apply Spec
+                </button>
+              </div>
             </div>
-            <div className="flex items-center justify-between py-2.5 text-[13px]">
-              <dt className="text-[var(--label-secondary)]">DM Trigger</dt>
-              <dd className="font-semibold text-[var(--accent)]">
-                Comment &ldquo;{plan.cta_keyword}&rdquo;
-              </dd>
-            </div>
-            <div className="py-2.5 text-[13px]">
-              <dt className="text-[12px] text-[var(--label-secondary)]">Product</dt>
-              <dd className="mt-0.5 font-medium text-[var(--label-primary)]">
-                {plan.product_focus}
-              </dd>
-            </div>
-            <div className="py-2.5 text-[13px]">
-              <dt className="text-[12px] text-[var(--label-secondary)]">Hook Angle</dt>
-              <dd className="mt-0.5 text-[var(--label-primary)]">
-                {plan.hook_pillar}
-              </dd>
-            </div>
-            <div className="py-2.5 text-[13px]">
-              <dt className="text-[12px] text-[var(--label-secondary)]">Visual Direction</dt>
-              <dd className="mt-0.5 text-[var(--label-primary)]">
-                {plan.visual_direction}
-              </dd>
-            </div>
-            <div className="py-2.5 text-[13px]">
-              <dt className="text-[12px] text-[var(--label-secondary)]">Audio</dt>
-              <dd className="mt-0.5 text-[var(--label-primary)]">
-                {plan.audio_direction}
-              </dd>
-            </div>
-          </dl>
+          ) : (
+            <dl className="divide-y divide-[var(--separator)] rounded-xl bg-[var(--bg-grouped-secondary)] px-4">
+              <div className="flex items-center justify-between py-2.5 text-[13px]">
+                <dt className="text-[var(--label-secondary)]">Duration</dt>
+                <dd className="tabular font-semibold text-[var(--label-primary)]">
+                  {plan.target_duration_seconds}s ({plan.aspect_ratio})
+                </dd>
+              </div>
+              <div className="flex items-center justify-between py-2.5 text-[13px]">
+                <dt className="text-[var(--label-secondary)]">DM Trigger</dt>
+                <dd className="font-semibold text-[var(--accent)]">
+                  Comment &ldquo;{plan.cta_keyword}&rdquo;
+                </dd>
+              </div>
+              <div className="py-2.5 text-[13px]">
+                <dt className="text-[12px] text-[var(--label-secondary)]">Product</dt>
+                <dd className="mt-0.5 font-medium text-[var(--label-primary)]">
+                  {plan.product_focus}
+                </dd>
+              </div>
+              <div className="py-2.5 text-[13px]">
+                <dt className="text-[12px] text-[var(--label-secondary)]">Audience</dt>
+                <dd className="mt-0.5 text-[var(--label-primary)]">
+                  {plan.target_audience_segment}
+                </dd>
+              </div>
+              <div className="py-2.5 text-[13px]">
+                <dt className="text-[12px] text-[var(--label-secondary)]">Hook Angle</dt>
+                <dd className="mt-0.5 text-[var(--label-primary)]">
+                  {plan.hook_pillar}
+                </dd>
+              </div>
+              <div className="py-2.5 text-[13px]">
+                <dt className="text-[12px] text-[var(--label-secondary)]">Visual Direction</dt>
+                <dd className="mt-0.5 text-[var(--label-primary)]">
+                  {plan.visual_direction}
+                </dd>
+              </div>
+              <div className="py-2.5 text-[13px]">
+                <dt className="text-[12px] text-[var(--label-secondary)]">Audio</dt>
+                <dd className="mt-0.5 text-[var(--label-primary)]">
+                  {plan.audio_direction}
+                </dd>
+              </div>
+              {plan.revision_notes.length > 0 && (
+                <div className="py-2.5 text-[13px]">
+                  <dt className="text-[12px] text-[var(--label-secondary)]">Latest Note</dt>
+                  <dd className="mt-0.5 text-[var(--label-secondary)]">
+                    {plan.revision_notes[plan.revision_notes.length - 1]}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
         </div>
 
         {/* Equal-sized buttons; style distinguishes primary action (buttons.md) */}
@@ -228,7 +367,11 @@ export default function PlanningWorkspace({
             <button
               type="button"
               disabled={loading}
-              onClick={() => onDecision("disapprove", revisionNote || undefined)}
+              onClick={async () => {
+                const note = revisionNote.trim() || undefined;
+                setRevisionNote("");
+                await onDecision("disapprove", note);
+              }}
               className="apple-press inline-flex items-center justify-center gap-1 rounded-[10px] bg-[var(--bg-fill)] px-3 py-2 text-[13px] font-medium text-[var(--red-text)] hover:bg-[var(--bg-fill-hover)] disabled:opacity-50"
             >
               Reset
@@ -237,7 +380,11 @@ export default function PlanningWorkspace({
             <button
               type="button"
               disabled={loading}
-              onClick={() => onDecision("revise", revisionNote || undefined)}
+              onClick={async () => {
+                const note = revisionNote.trim() || undefined;
+                setRevisionNote("");
+                await onDecision("revise", note);
+              }}
               className="apple-press inline-flex items-center justify-center gap-1 rounded-[10px] bg-[var(--bg-fill)] px-3 py-2 text-[13px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-fill-hover)] disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
