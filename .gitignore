@@ -1,0 +1,16 @@
+# Python / FastAPI
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/renders/
+backend/data/
+*.pyc
+.env
+
+# Next.js / Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.DS_Store
+.DS_Store
+npm-debug.log*
